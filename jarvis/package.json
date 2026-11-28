@@ -1,0 +1,33 @@
+{
+  "name": "jarvis",
+  "productName": "JARVIS",
+  "version": "1.0.0",
+  "description": "JARVIS - your personal AI assistant for your PC: dashboard, Steam/Epic game launcher, Game Mode with YouTube Music, and an AI chat that can control your computer.",
+  "main": "main.js",
+  "author": "yuGendry",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "systeminformation": "^5.33.28"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.yugendry.jarvis",
+    "productName": "JARVIS",
+    "files": ["main.js", "preload.js", "src/**/*", "renderer/**/*", "assets/**/*", "package.json"],
+    "win": { "target": "nsis", "icon": "assets/icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "JARVIS" },
+    "mac": { "icon": "assets/icon.png" },
+    "linux": { "target": "AppImage", "icon": "assets/icon.png" }
+  }
+}

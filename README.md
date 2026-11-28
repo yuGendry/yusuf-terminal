@@ -179,3 +179,7 @@ Your car left the old logging road last night. You wake at dawn in Blackwood For
 - **Settings:** graphics quality (low / medium / high), difficulty (Easy / Normal / Nightmare), mouse sensitivity, volume, invert Y.
 
 `forest/assets/` holds the converted models. The forest is converted from OBJ to meshopt GLB. The bear GLB keeps its 8 animations, with textures shrunk to WebP. The chameleon was a 600k-vertex FBX with no rig: it's converted to GLB, simplified to about 80k vertices and animated in a shader (crawl, tail and tongue).
+
+# J.A.R.V.I.S. (`jarvis/`)
+
+A desktop AI assistant for your PC. It has a live system dashboard, launches your Steam and Epic games, recommends what to play, and has a Game Mode that sets up your PC, starts YouTube Music and launches the game. Its chatbot, powered by Claude, can open apps, play music and run commands for you. On Windows, double-click `jarvis/Start JARVIS.bat`. See [`jarvis/README.md`](jarvis/README.md) for everything else.
