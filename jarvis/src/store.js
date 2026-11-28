@@ -28,6 +28,20 @@ const DEFAULT_SETTINGS = {
   musicHome: 'https://music.youtube.com/',
   highPerfDuringGameMode: true,
   focusTracking: true,
+  // Reach me when I'm away
+  contactEnabled: false,
+  contactPhone: '',       // stored only on this PC
+  contactMethod: 'telegram', // 'telegram' (free call via CallMeBot) | 'twilio' (real phone call, paid)
+  telegramUser: '',
+  twilioSid: '',
+  twilioFrom: '',
+  ntfyEnabled: false,
+  ntfyTopic: '',
+  awayMinutes: 10,
+  contactOnAlerts: true,
+  contactOnApproval: true,
+  contactOnErrors: true,
+  secrets: {},
 };
 
 class Store {

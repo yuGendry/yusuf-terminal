@@ -61,6 +61,16 @@ If Steam isn't found automatically, set its folder in **Settings → Games & mus
 
 ---
 
+## Reach me when I'm away
+
+JARVIS can call your phone if something goes wrong while you're away from the PC: an alert like overheating or a full disk, a task stuck waiting for your Allow/Deny, a failed task, or a finished model download. You can also say *"call me when that's done"*. You count as away after a few minutes idle (you choose how many) or when the screen is locked. Set it up in **Settings → Reach me when I'm away**:
+
+- **Telegram call (free):** JARVIS rings your Telegram app and reads the problem out loud. Install Telegram with your number, send **Start** to **@CallMeBot_txtbot** once, then click **Send test**.
+- **Real phone call (Twilio, pennies per call):** rings your actual number. Create a Twilio account (the free trial can call your own verified number), then paste your Account SID, Auth Token and Twilio number.
+- **Urgent phone notification (free, optional):** through the ntfy app, as a backup.
+
+Your number is stored only on your PC, and JARVIS won't call about the same problem more than once every 30 minutes, or more than 4 times an hour.
+
 ## Things to say to JARVIS
 
 - "What should I play tonight?"

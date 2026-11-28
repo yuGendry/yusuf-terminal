@@ -98,6 +98,11 @@ const TOOL_DEFS = [
     input_schema: obj({ command: { type: 'string' }, reason: { type: 'string', description: 'One short sentence shown to the user explaining why.' }, timeout_seconds: { type: 'integer' } }, ['command']),
   },
   {
+    name: 'contact_me',
+    description: 'Call or message the user on their phone (Telegram call, real phone call or phone notification, whatever they set up in Settings). Use when they asked to be told when something finishes (e.g. "call me when the download is done") or something urgent needs them. Do not use for normal replies.',
+    input_schema: obj({ title: { type: 'string', description: 'Short headline, e.g. "Download finished".' }, message: { type: 'string', description: 'What to say, one or two sentences.' } }, ['title', 'message']),
+  },
+  {
     name: 'remember',
     description: 'Save a lasting fact about the user (favourite games, music taste, preferences, their schedule) so you remember it in future chats.',
     input_schema: obj({ fact: { type: 'string' } }, ['fact']),
@@ -238,6 +243,10 @@ async function executeTool(name, input, ctx) {
     }
     case 'power_action': return sys.power(input.action);
     case 'run_command': return sys.runCommand(input.command, input.timeout_seconds || 60);
+    case 'contact_me': {
+      if (!ctx.contact || !ctx.store.settings.contactEnabled) return { error: 'Phone contact is not set up. The user can turn it on in Settings > Reach me when I\'m away.' };
+      return ctx.contact.reach(input.title, input.message, { key: `ai:${input.title}:${Date.now()}` });
+    }
     case 'remember': {
       const mem = [...(ctx.store.settings.memories || []), input.fact.slice(0, 300)].slice(-60);
       ctx.store.updateSettings({ memories: mem });

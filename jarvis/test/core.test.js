@@ -111,3 +111,38 @@ test('local AI exposes every tool in Ollama function format', () => {
   const mapped = TOOL_DEFS.map((t) => ({ type: 'function', function: { name: t.name, parameters: t.input_schema } }));
   assert.ok(mapped.every((t) => t.function.parameters.type === 'object'));
 });
+
+test('contact: Telegram, Twilio and ntfy requests, away detection and rate limits', async () => {
+  const { Contact } = require('../src/notify');
+  const calls = [];
+  const realFetch = global.fetch;
+  global.fetch = async (url, opts = {}) => { calls.push({ url: String(url), opts }); return { ok: true, status: 200, text: async () => 'Call queued' }; };
+  try {
+    let idle = 0;
+    const settings = { contactEnabled: true, contactPhone: '+44 7000 000000', contactMethod: 'telegram', awayMinutes: 10, ntfyEnabled: true, ntfyTopic: 'jarvis-test' };
+    const c = new Contact({ store: { settings }, getSecret: () => 'tok', getIdleSeconds: () => idle });
+    assert.strictEqual(await c.reachIfAway('alert', 'CPU hot', 'x'), null, 'not away -> no call');
+    idle = 11 * 60;
+    const r = await c.reachIfAway('alert', 'CPU hot', '95 C');
+    assert.ok(r.ok);
+    assert.match(calls[0].url, /callmebot\.com\/start\.php\?user=%2B447000000000&text=/);
+    assert.match(calls[1].url, /ntfy\.sh\/jarvis-test/);
+    assert.strictEqual(calls[1].opts.headers.Priority, 'urgent');
+    const again = await c.reachIfAway('alert', 'CPU hot', '95 C');
+    assert.ok(again.skipped, 'same problem is not called twice in a row');
+
+    calls.length = 0;
+    settings.contactMethod = 'twilio';
+    settings.ntfyEnabled = false;
+    Object.assign(settings, { twilioSid: 'AC123', twilioFrom: '+441234567890' });
+    const t = await c.reach('Test', 'Hello <there>', { test: true });
+    assert.ok(t.ok);
+    assert.match(calls[0].url, /api\.twilio\.com\/2010-04-01\/Accounts\/AC123\/Calls\.json/);
+    assert.strictEqual(calls[0].opts.headers.Authorization, 'Basic ' + Buffer.from('AC123:tok').toString('base64'));
+    const body = new URLSearchParams(calls[0].opts.body.toString());
+    assert.strictEqual(body.get('To'), '+447000000000');
+    assert.match(body.get('Twiml'), /<Say voice="Polly.Brian" language="en-GB">.*Hello &lt;there&gt;/);
+  } finally {
+    global.fetch = realFetch;
+  }
+});

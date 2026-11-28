@@ -11,6 +11,7 @@ const { Music } = require('./src/music');
 const { GameMode } = require('./src/gamemode');
 const { Jarvis } = require('./src/ai');
 const localAI = require('./src/local-ai');
+const { Contact } = require('./src/notify');
 
 const APP_ID = 'com.yugendry.jarvis';
 
@@ -51,7 +52,7 @@ if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
 let win = null;
 let tray = null;
-let store, monitor, music, gameMode, jarvis;
+let store, monitor, music, gameMode, jarvis, contact;
 let library = { games: [], steamPath: null, steamUser: null, scannedAt: 0 };
 let quitting = false;
 
@@ -60,6 +61,10 @@ const TRAY_ICON = path.join(__dirname, 'assets', 'tray.png');
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+  // If JARVIS hits an error mid-task while you're away, let you know.
+  if (channel === 'ai:error' && contact && !/API key|isn't downloaded|not set up|isn't installed/i.test(payload.message || '')) {
+    contact.reachIfAway('error', 'JARVIS ran into a problem', payload.message || 'Something went wrong while I was working.', 'ai-error');
+  }
 }
 
 function notify(title, body) {
@@ -80,10 +85,24 @@ function setApiKey(key) {
   if (safeStorage.isEncryptionAvailable()) store.updateSettings({ apiKeyEnc: safeStorage.encryptString(key).toString('base64'), apiKeyPlain: '' });
   else store.updateSettings({ apiKeyPlain: key, apiKeyEnc: '' });
 }
+// Other secrets (e.g. the Twilio auth token), encrypted the same way.
+function getSecret(name) {
+  const enc = (store.settings.secrets || {})[name];
+  if (!enc) return '';
+  if (enc.startsWith('plain:')) return enc.slice(6);
+  try { return safeStorage.decryptString(Buffer.from(enc, 'base64')); } catch { return ''; }
+}
+function setSecret(name, value) {
+  value = String(value || '').trim();
+  const secrets = { ...(store.settings.secrets || {}) };
+  if (!value) delete secrets[name];
+  else secrets[name] = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(value).toString('base64') : `plain:${value}`;
+  store.updateSettings({ secrets });
+}
 function publicSettings() {
-  const { apiKeyEnc, apiKeyPlain, ...rest } = store.settings;
+  const { apiKeyEnc, apiKeyPlain, secrets, ...rest } = store.settings;
   const key = getApiKey();
-  return { ...rest, hasApiKey: !!key, apiKeyHint: key ? `${key.slice(0, 7)}…${key.slice(-4)}` : '' };
+  return { ...rest, hasApiKey: !!key, apiKeyHint: key ? `${key.slice(0, 7)}…${key.slice(-4)}` : '', hasTwilioToken: !!getSecret('twilioToken') };
 }
 
 // ---------- library ----------
@@ -116,6 +135,8 @@ async function launchGame(id) {
 
 async function confirmAction(title, detail = '') {
   if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+  // Waiting on you while you're away: give you a call so the task doesn't sit stuck.
+  if (contact) contact.reachIfAway('approval', 'JARVIS needs your approval', `${title}. Come back to the PC to allow or deny it.`, `approval:${title}`);
   const r = await dialog.showMessageBox(win, {
     type: 'question', buttons: ['Allow', 'Deny'], defaultId: 1, cancelId: 1, noLink: true,
     title: 'JARVIS', message: title, detail, icon: nativeImage.createFromPath(ICON),
@@ -240,7 +261,9 @@ function registerIpc() {
   handle('settings:update', (patch) => {
     patch = { ...patch };
     if ('apiKey' in patch) { setApiKey(patch.apiKey); delete patch.apiKey; }
-    delete patch.hasApiKey; delete patch.apiKeyHint; delete patch.apiKeyEnc; delete patch.apiKeyPlain;
+    if ('twilioToken' in patch) { setSecret('twilioToken', patch.twilioToken); delete patch.twilioToken; }
+    delete patch.hasApiKey; delete patch.apiKeyHint; delete patch.apiKeyEnc; delete patch.apiKeyPlain; delete patch.secrets; delete patch.hasTwilioToken;
+    if (patch.ntfyEnabled && !store.settings.ntfyTopic && !patch.ntfyTopic) patch.ntfyTopic = contact.newTopic();
     const before = store.settings;
     store.updateSettings(patch);
     if ('startWithSystem' in patch) applyLoginItem();
@@ -301,11 +324,20 @@ function registerIpc() {
     pullAbort = new AbortController();
     const m = model || store.settings.localModel;
     const r = await localAI.pull(m, (p) => send('local:progress', { ...p, model: m }), pullAbort.signal).catch((e) => ({ ok: false, error: pullAbort.signal.aborted ? 'Download cancelled.' : e.message }));
+    const cancelled = pullAbort.signal.aborted;
     pullAbort = null;
     if (r.ok) store.logEvent('system', `Downloaded AI model ${m}`);
+    if (!cancelled) contact.reachIfAway(r.ok ? 'alert' : 'error', r.ok ? 'Your AI model finished downloading' : 'The AI model download failed', r.ok ? `${m} is ready. I can talk now, for free.` : (r.error || 'Unknown error.'), `pull:${m}`);
     return r;
   });
   handle('local:cancelPull', () => { if (pullAbort) pullAbort.abort(); });
+
+  handle('contact:test', async () => {
+    const r = await contact.reach('This is a test', 'If you can hear this, I can reach you when something goes wrong while you are away.', { test: true });
+    store.logEvent('system', r.ok ? `Test contact sent (${(r.via || []).join(', ')})` : 'Test contact failed', (r.errors || [r.error]).filter(Boolean).join(' | '));
+    return r;
+  });
+  handle('contact:away', () => ({ away: contact.isAway(), idleSeconds: powerMonitor.getSystemIdleTime(), locked: contact.locked }));
 
   handle('win:minimize', () => win.minimize());
   handle('win:maximize', () => (win.isMaximized() ? win.unmaximize() : win.maximize()));
@@ -320,7 +352,10 @@ app.whenReady().then(async () => {
   music._home = store.settings.musicHome;
   monitor = new Monitor({ store, getGames: () => library.games, getIdleSeconds: () => powerMonitor.getSystemIdleTime() });
   gameMode = new GameMode({ store, music, launchGame, confirm: confirmAction });
-  const ctx = { store, monitor, music, gameMode, launchGame, confirm: confirmAction, getLibrary: () => library };
+  contact = new Contact({ store, getSecret, getIdleSeconds: () => powerMonitor.getSystemIdleTime() });
+  powerMonitor.on('lock-screen', () => { contact.locked = true; });
+  powerMonitor.on('unlock-screen', () => { contact.locked = false; });
+  const ctx = { store, monitor, music, gameMode, launchGame, confirm: confirmAction, getLibrary: () => library, contact };
   jarvis = new Jarvis({ store, ctx, send, getApiKey });
 
   registerIpc();
@@ -335,7 +370,11 @@ app.whenReady().then(async () => {
 
   monitor.on('stats', (s) => send('stats', s));
   monitor.on('activity', (ev) => send('activity', ev));
-  monitor.on('alert', (a) => { send('alert', a); notify(`JARVIS · ${a.title}`, a.detail); });
+  monitor.on('alert', (a) => {
+    send('alert', a);
+    notify(`JARVIS · ${a.title}`, a.detail);
+    contact.reachIfAway('alert', a.title, a.detail, `alert:${a.title}`);
+  });
   monitor.on('game', (g) => {
     send('game', g);
     // Free the GPU memory the local AI holds so the game gets all of it.

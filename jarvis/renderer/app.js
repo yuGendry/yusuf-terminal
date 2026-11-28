@@ -397,12 +397,12 @@
     get_system_status: 'Checking system status', get_running_apps: 'Looking at open apps', get_activity: 'Reviewing activity', list_games: 'Scanning your library',
     launch_game: 'Launching game', open_app: 'Opening app', close_app: 'Closing app', open_url: 'Opening link', open_path: 'Opening', play_music: 'Playing music',
     music_control: 'Music', now_playing: 'Checking what\'s playing', start_game_mode: 'Engaging Game Mode', stop_game_mode: 'Ending Game Mode', set_volume: 'Setting volume',
-    power_action: 'Power', run_command: 'Running command', thinking: 'Thinking it through', remember: 'Remembering', forget: 'Forgetting', web_search: 'Searching the web',
+    power_action: 'Power', run_command: 'Running command', thinking: 'Thinking it through', contact_me: 'Contacting you', remember: 'Remembering', forget: 'Forgetting', web_search: 'Searching the web',
   };
   function toolDetail(name, input) {
     if (!input) return '';
     if (name === 'run_command') return input.command;
-    return input.name || input.query || input.url || input.path || input.game || input.preset || input.action || input.fact || (input.level != null ? `${input.level}%` : '');
+    return input.title || input.name || input.query || input.url || input.path || input.game || input.preset || input.action || input.fact || (input.level != null ? `${input.level}%` : '');
   }
   function toolChip(t) {
     const st = t.status === 'done' ? icon('i-check') : t.status === 'failed' ? icon('i-x') : '';
@@ -975,6 +975,36 @@
         <div class="field"><label>Ask before risky actions</label>${sw('sConfirm', s.confirmActions)}<p>Shell commands, closing apps and power actions pop up an Allow / Deny prompt first. Turn off to give JARVIS full unattended control.</p></div>
       </div>
 
+      <div class="panel" id="contactPanel">
+        <div class="panel-head"><h2>${icon('i-activity')}Reach me when I'm away</h2>${sw('sContact', s.contactEnabled)}</div>
+        <p class="muted small" style="margin-top:-6px">If something goes wrong while you're away from the PC (an alert, a task stuck waiting for your OK, an error), JARVIS calls you. You count as away when the PC has been idle for a while or the screen is locked.</p>
+        <div class="field stack"><label>Your phone number</label><div class="row"><input id="sPhone" type="tel" value="${esc(s.contactPhone)}" placeholder="+44 7…" /><button class="btn ghost" id="sPhoneSave">Save</button></div><p>Stored only on this PC.</p></div>
+        <div class="field stack"><label>How should JARVIS reach you?</label>
+          <div class="seg brain-seg" id="sMethod">
+            <button data-m="telegram" class="${s.contactMethod !== 'twilio' ? 'on' : ''}">Telegram call (free)</button>
+            <button data-m="twilio" class="${s.contactMethod === 'twilio' ? 'on' : ''}">Real phone call (Twilio)</button>
+          </div></div>
+        ${s.contactMethod === 'twilio' ? `
+        <div class="localbox"><b>Real phone call via Twilio</b><p>Rings your actual number and reads the problem out loud. Costs pennies per call. Twilio's free trial can call your own (verified) number. Sign up at <a href="https://www.twilio.com/try-twilio" target="_blank" style="color:var(--accent)">twilio.com</a>, then copy these from the Twilio Console:</p>
+          <div class="list-edit">
+            <input id="sTwSid" value="${esc(s.twilioSid)}" placeholder="Account SID (starts with AC…)" />
+            <input id="sTwToken" type="password" placeholder="${s.hasTwilioToken ? 'Auth Token saved ✓ (paste to replace)' : 'Auth Token'}" />
+            <input id="sTwFrom" value="${esc(s.twilioFrom)}" placeholder="Your Twilio phone number, e.g. +44 7…" />
+            <div class="row"><button class="btn ghost" id="sTwSave">Save Twilio details</button></div>
+          </div></div>` : `
+        <div class="localbox"><b>Free call through Telegram</b><p>JARVIS rings your Telegram app (like a normal call) and reads the problem out loud. One-time setup:</p>
+          <p>1. Install <b>Telegram</b> on your phone and sign up with the number above.<br>2. In Telegram, open <b>@CallMeBot_txtbot</b> and press <b>Start</b> (this allows it to call you).<br>3. Click <b>Send test</b> below.</p>
+          <div class="row"><button class="btn ghost sm" id="sOpenBot">Open @CallMeBot_txtbot</button></div>
+          <div class="field stack" style="border:0;padding-bottom:0"><label>Telegram @username (optional, if calls to your number don't work)</label><div class="row"><input id="sTgUser" value="${esc(s.telegramUser)}" placeholder="@yourname" /><button class="btn ghost" id="sTgSave">Save</button></div></div>
+        </div>`}
+        <div class="field"><label>Also send an urgent phone notification (free)</label>${sw('sNtfy', s.ntfyEnabled)}<p>${s.ntfyEnabled && s.ntfyTopic ? `Install the <b>ntfy</b> app on your phone, tap +, and subscribe to: <code class="selectable">${esc(s.ntfyTopic)}</code>` : 'Uses the free ntfy app as a backup to the call.'}</p></div>
+        <div class="field"><label>Count me as away after</label><select id="sAway">${[5, 10, 15, 30, 60].map((m) => `<option value="${m}" ${Number(s.awayMinutes) === m ? 'selected' : ''}>${m} min idle</option>`).join('')}</select></div>
+        <div class="field"><label>Call about PC alerts (overheating, disk full…)</label>${sw('sCAlert', s.contactOnAlerts !== false)}</div>
+        <div class="field"><label>Call when a task needs my approval</label>${sw('sCAppr', s.contactOnApproval !== false)}</div>
+        <div class="field"><label>Call when a JARVIS task fails</label>${sw('sCErr', s.contactOnErrors !== false)}</div>
+        <div class="field"><label>Try it now</label><button class="btn primary sm" id="sContactTest">Send test</button><p id="sContactResult"></p></div>
+      </div>
+
       <div class="panel">
         <div class="panel-head"><h2>${icon('i-voice')}Voice &amp; you</h2></div>
         <div class="field stack"><label>What should JARVIS call you?</label><div class="row"><input id="sName" value="${esc(s.userName)}" placeholder="${esc(userName() || 'Your name')}" /><button class="btn ghost" id="sNameSave">Save</button></div></div>
@@ -1050,6 +1080,31 @@
       $('#sKeyDel') && ($('#sKeyDel').onclick = async () => { await save({ apiKey: '' }, 'API key removed'); renderSettings(); });
     }
     bindSwitch('sBoot', 'startWithSystem'); bindSwitch('sMin', 'startMinimized'); bindSwitch('sFocus', 'focusTracking');
+    bindSwitch('sContact', 'contactEnabled'); bindSwitch('sCAlert', 'contactOnAlerts'); bindSwitch('sCAppr', 'contactOnApproval'); bindSwitch('sCErr', 'contactOnErrors');
+    $('#sNtfy').onchange = async (e) => { await save({ ntfyEnabled: e.target.checked }); renderSettings(); };
+    $('#sAway').onchange = (e) => save({ awayMinutes: Number(e.target.value) });
+    $('#sPhoneSave').onclick = () => {
+      const v = $('#sPhone').value.trim();
+      if (v && !/^\+\d[\d\s-]{6,}$/.test(v)) { toast('Use the international format', 'Start with + and your country code, e.g. +44 7…', 'bad'); return; }
+      save({ contactPhone: v }, 'Phone number saved');
+    };
+    $$('#sMethod [data-m]').forEach((b) => { b.onclick = async () => { await save({ contactMethod: b.dataset.m }); renderSettings(); }; });
+    $('#sOpenBot') && ($('#sOpenBot').onclick = () => api.openUrl('https://t.me/CallMeBot_txtbot'));
+    $('#sTgSave') && ($('#sTgSave').onclick = () => save({ telegramUser: $('#sTgUser').value.trim() }, 'Saved'));
+    $('#sTwSave') && ($('#sTwSave').onclick = async () => {
+      const patch = { twilioSid: $('#sTwSid').value.trim(), twilioFrom: $('#sTwFrom').value.trim() };
+      const tok = $('#sTwToken').value.trim();
+      if (tok) patch.twilioToken = tok;
+      await save(patch, 'Twilio details saved');
+      renderSettings();
+    });
+    $('#sContactTest').onclick = async () => {
+      const out = $('#sContactResult');
+      out.textContent = 'Calling…';
+      const r = await api.contactTest();
+      out.innerHTML = r.ok ? `<span class="keyok">✓ Sent by ${esc((r.via || []).join(' + '))}. Your phone should ring in a few seconds.</span>${r.errors && r.errors.length ? `<br>${esc(r.errors.join(' '))}` : ''}`
+        : `<span style="color:var(--bad)">${esc((r.errors || [r.error]).filter(Boolean).join(' ') || 'Failed')}</span>`;
+    };
     $('#sVoice').onchange = async (e) => { await save({ voice: e.target.checked }); syncVoiceBtn(); };
     $('#sVoiceName').onchange = (e) => save({ voiceName: e.target.value });
     $('#sVoiceTest').onclick = () => speak(`Good ${new Date().getHours() < 12 ? 'morning' : 'evening'}${userName() ? ', ' + userName() : ''}. All systems are online and your games are ready.`);

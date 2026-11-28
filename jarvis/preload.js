@@ -40,6 +40,8 @@ contextBridge.exposeInMainWorld('jarvis', {
   localRecommended: invoke('local:recommended'),
   localInstall: invoke('local:install'),
   localStart: invoke('local:start'),
+  contactTest: invoke('contact:test'),
+  contactAway: invoke('contact:away'),
   localPull: invoke('local:pull'),
   localCancelPull: invoke('local:cancelPull'),
   minimize: invoke('win:minimize'),
