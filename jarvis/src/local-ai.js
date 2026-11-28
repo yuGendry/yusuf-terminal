@@ -3,10 +3,23 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn, spawnSync } = require('child_process');
+const { spawn } = require('child_process');
 const { TOOL_DEFS, executeTool } = require('./tools');
 
-const HOST = process.env.OLLAMA_HOST ? process.env.OLLAMA_HOST.replace(/\/$/, '').replace(/^(?!https?:\/\/)/, 'http://') : 'http://127.0.0.1:11434';
+// OLLAMA_HOST may be set to a bind address like "0.0.0.0" or ":11434"; always talk to it on localhost.
+function resolveHost() {
+  const raw = (process.env.OLLAMA_HOST || '').trim();
+  if (!raw) return 'http://127.0.0.1:11434';
+  try {
+    const u = new URL(/^https?:\/\//.test(raw) ? raw : `http://${raw.startsWith(':') ? '127.0.0.1' + raw : raw}`);
+    if (!u.hostname || u.hostname === '0.0.0.0' || u.hostname === '::' || u.hostname === '[::]') u.hostname = '127.0.0.1';
+    if (!u.port) u.port = '11434';
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return 'http://127.0.0.1:11434';
+  }
+}
+const HOST = resolveHost();
 const MAX_RESULT_CHARS = 12000;
 
 // Models that work well with tools on a 24 GB card, best first.
@@ -63,6 +76,19 @@ function ollamaExe() {
   return candidates.find((p) => p && fs.existsSync(p)) || 'ollama';
 }
 
+// Run a command without blocking the app; true if it exits with code 0 in time.
+function runsOk(cmd, args, timeoutMs) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    let p;
+    try { p = spawn(cmd, args, { windowsHide: true, stdio: 'ignore' }); } catch { return finish(false); }
+    p.on('error', () => finish(false));
+    p.on('exit', (code) => finish(code === 0));
+    setTimeout(() => { try { p.kill(); } catch { /* gone */ } finish(false); }, timeoutMs);
+  });
+}
+
 // ---------- status / setup ----------
 async function status(model) {
   const out = { installed: false, running: false, version: null, models: [], model, hasModel: false, host: HOST };
@@ -72,7 +98,7 @@ async function status(model) {
   } catch { /* not running */ }
   if (!out.running) {
     const exe = ollamaExe();
-    out.installed = exe !== 'ollama' || spawnSync(exe, ['--version'], { windowsHide: true, timeout: 4000 }).status === 0;
+    out.installed = exe !== 'ollama' || (await runsOk(exe, ['--version'], 4000));
     return out;
   }
   try {
@@ -102,18 +128,39 @@ async function ensureRunning() {
 
 // Install Ollama (Windows: winget; otherwise / on failure: open the download page).
 async function install(onProgress) {
+  const say = (status) => onProgress && onProgress({ status });
   if (process.platform === 'win32') {
-    onProgress && onProgress({ status: 'Installing Ollama with winget… (a Windows prompt may appear)' });
+    say('Installing Ollama… If Windows asks for permission, click Yes. This can take a few minutes.');
     const ok = await new Promise((resolve) => {
-      const p = spawn('winget', ['install', '-e', '--id', 'Ollama.Ollama', '--accept-source-agreements', '--accept-package-agreements', '--silent'], { windowsHide: true });
-      p.on('error', () => resolve(false));
-      p.on('exit', (code) => resolve(code === 0));
+      let done = false;
+      let poll = null;
+      let limit = null;
+      const finish = (v) => { if (!done) { done = true; clearInterval(poll); clearTimeout(limit); resolve(v); } };
+      let p;
+      try {
+        p = spawn('winget', ['install', '-e', '--id', 'Ollama.Ollama', '--accept-source-agreements', '--accept-package-agreements', '--silent', '--disable-interactivity'], { windowsHide: true });
+      } catch { return finish(false); }
+      p.on('error', () => finish(false));
+      p.on('exit', (code) => finish(code === 0 || ollamaExe() !== 'ollama'));
+      // Show winget's progress lines, minus spinner noise.
+      const relay = (d) => {
+        const line = String(d).split(/[\r\n]+/).map((x) => x.replace(/[^\x20-\x7E█▒]/g, '').trim()).filter((x) => x.length > 3 && !/^[-\\|/ ]+$/.test(x)).pop();
+        if (line) say(line.slice(0, 140));
+      };
+      p.stdout && p.stdout.on('data', relay);
+      p.stderr && p.stderr.on('data', relay);
+      // Some installers start Ollama and keep winget waiting; finish as soon as it's there.
+      poll = setInterval(async () => {
+        try { if ((await api('/api/version', undefined, { timeout: 1500 })).ok) finish(true); } catch { /* not yet */ }
+      }, 3000);
+      limit = setTimeout(() => finish(ollamaExe() !== 'ollama'), 8 * 60000);
     });
     if (ok) {
-      onProgress && onProgress({ status: 'Starting Ollama…' });
+      say('Starting Ollama…');
       await ensureRunning();
       return { ok: true };
     }
+    say('Automatic install didn\'t work, so I opened the download page.');
   }
   require('electron').shell.openExternal('https://ollama.com/download');
   return { ok: false, openedDownloadPage: true };

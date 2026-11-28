@@ -859,19 +859,42 @@
     if (current && !opts.some(([t]) => t === current)) opts.push([current, current]);
     return opts.map(([v, l]) => `<option value="${esc(v)}" ${v === current ? 'selected' : ''}>${esc(l)}</option>`).join('') + '<option value="__custom">Other model…</option>';
   }
+  let localProgressText = '';
   async function refreshLocalBox() {
-    const box = $('#localBox');
+    let box = $('#localBox');
     if (!box) return;
-    if (localBusy) return;
-    const st = await api.localStatus();
+    if (localBusy) {
+      // Something is still installing/downloading: show that instead of a blank "checking".
+      box.innerHTML = `<b>${localBusy === 'install' ? 'Installing Ollama…' : 'Downloading the AI model…'}</b>
+        <div class="meter ${localBusy === 'pull' ? '' : 'hidden'}" id="lMeter"><i style="width:0"></i></div><p class="small muted" id="lProg">${esc(localProgressText || 'Working…')}</p>
+        <div class="row">${localBusy === 'install' ? '<button class="btn ghost sm" id="lManual">Taking too long? Install it from ollama.com instead</button>' : '<button class="btn danger sm" id="lCancel">Cancel download</button>'}</div>`;
+      $('#lManual', box) && ($('#lManual', box).onclick = () => { localBusy = null; api.openUrl('https://ollama.com/download'); refreshLocalBox(); });
+      $('#lCancel', box) && ($('#lCancel', box).onclick = () => api.localCancelPull());
+      return;
+    }
+    let st;
+    try {
+      st = await Promise.race([api.localStatus(), new Promise((_, rej) => setTimeout(() => rej(new Error('timed out')), 15000))]);
+      if (!st || st.ok === false) throw new Error((st && st.error) || 'no answer');
+    } catch (e) {
+      box = $('#localBox');
+      if (box) {
+        box.innerHTML = `<b>Couldn't check the local AI</b><p>${esc(e.message)}. Make sure Ollama is installed (ollama.com/download), then try again.</p>
+          <div class="row"><button class="btn primary" id="lRetry">Check again</button><button class="btn ghost" id="lDl">Open ollama.com</button></div>`;
+        $('#lRetry').onclick = refreshLocalBox;
+        $('#lDl').onclick = () => api.openUrl('https://ollama.com/download');
+      }
+      return;
+    }
     S.localStatus = st;
-    if (!$('#localBox')) return;
+    box = $('#localBox');
+    if (!box) return;
     const model = S.settings.localModel;
     const rec = (S.localRec || []).find((m) => m.tag === model);
     let html;
     if (!st.installed) {
-      html = `<b>Step 1 of 2: install Ollama</b><p>Ollama is the free program that runs AI models on your graphics card. JARVIS can install it for you.</p>
-        <div class="row"><button class="btn primary" id="lInstall">Install Ollama</button><button class="btn ghost" id="lRecheck">I installed it, check again</button></div>`;
+      html = `<b>Step 1 of 2: install Ollama</b><p>Ollama is the free program that runs AI models on your graphics card. JARVIS can install it for you, or you can get it from ollama.com.</p>
+        <div class="row"><button class="btn primary" id="lInstall">Install Ollama</button><button class="btn ghost" id="lDl">Download from ollama.com</button><button class="btn ghost" id="lRecheck">I installed it, check again</button></div>`;
     } else if (!st.running) {
       html = `<b>Ollama is installed but not running</b><p>Start it to use the free AI.</p><div class="row"><button class="btn primary" id="lStart">Start Ollama</button></div>`;
     } else if (!st.hasModel) {
@@ -883,41 +906,42 @@
     }
     box.innerHTML = html + '<div class="meter hidden" id="lMeter"><i style="width:0"></i></div><p class="small muted" id="lProg"></p>';
     $('#lRecheck', box) && ($('#lRecheck', box).onclick = refreshLocalBox);
+    $('#lDl', box) && ($('#lDl', box).onclick = () => api.openUrl('https://ollama.com/download'));
     $('#lTest', box) && ($('#lTest', box).onclick = () => askJarvis('Hey JARVIS, are you online? Tell me in one line how my PC is doing.'));
     $('#lStart', box) && ($('#lStart', box).onclick = async () => { $('#lProg').textContent = 'Starting…'; await api.localStart(); refreshLocalBox(); });
     $('#lInstall', box) && ($('#lInstall', box).onclick = async () => {
       localBusy = 'install';
-      $('#lInstall').disabled = true;
-      $('#lProg').textContent = 'Installing Ollama… this can take a minute.';
-      const r = await api.localInstall();
+      localProgressText = 'Starting the installer…';
+      refreshLocalBox();
+      const r = await api.localInstall().catch((e) => ({ ok: false, error: e.message }));
       localBusy = null;
+      localProgressText = '';
       if (!r.ok && r.openedDownloadPage) toast('Download Ollama', 'I opened ollama.com in your browser. Install it, then click "check again".');
       refreshLocalBox();
     });
     $('#lPull', box) && ($('#lPull', box).onclick = async () => {
       localBusy = 'pull';
-      $('#lPull').outerHTML = '<button class="btn danger" id="lCancel">Cancel download</button>';
-      $('#lCancel').onclick = () => api.localCancelPull();
-      $('#lMeter').classList.remove('hidden');
-      $('#lProg').textContent = 'Starting download…';
-      const r = await api.localPull(model);
+      localProgressText = 'Starting download…';
+      refreshLocalBox();
+      const r = await api.localPull(model).catch((e) => ({ ok: false, error: e.message }));
       localBusy = null;
+      localProgressText = '';
       if (r.ok) toast('AI model downloaded', 'JARVIS is ready to talk, for free.', 'good');
       else toast('Download stopped', r.error || '', 'bad');
       S.settings = await api.updateSettings({});
       renderSettings();
     });
   }
+  let lastPct = 0;
   api.on.localProgress((p) => {
+    if (p.total) {
+      lastPct = Math.min(100, (p.completed / p.total) * 100);
+      localProgressText = `${p.status || 'Downloading'}: ${fmtBytes(p.completed)} of ${fmtBytes(p.total)} (${lastPct.toFixed(0)}%)`;
+    } else localProgressText = p.status || '';
     const m = $('#lMeter');
     const t = $('#lProg');
-    if (!t) return;
-    if (p.total) {
-      m && m.classList.remove('hidden');
-      const pct = Math.min(100, (p.completed / p.total) * 100);
-      if (m) $('i', m).style.width = `${pct}%`;
-      t.textContent = `${p.status || 'Downloading'}: ${fmtBytes(p.completed)} of ${fmtBytes(p.total)} (${pct.toFixed(0)}%)`;
-    } else t.textContent = p.status || '';
+    if (m && p.total) { m.classList.remove('hidden'); $('i', m).style.width = `${lastPct}%`; }
+    if (t) t.textContent = localProgressText;
   });
 
   function sw(id, checked) { return `<span class="switch"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''}/><span></span></span>`; }
