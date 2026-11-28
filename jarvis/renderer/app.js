@@ -994,8 +994,8 @@
             <div class="row"><button class="btn ghost" id="sTwSave">Save Twilio details</button></div>
           </div></div>` : `
         <div class="localbox"><b>Free call through Telegram</b><p>JARVIS rings your Telegram app (like a normal call) and reads the problem out loud. One-time setup:</p>
-          <p>1. Install <b>Telegram</b> on your phone and sign up with the number above.<br>2. In Telegram, open <b>@CallMeBot_txtbot</b> and press <b>Start</b> (this allows it to call you).<br>3. Click <b>Send test</b> below.</p>
-          <div class="row"><button class="btn ghost sm" id="sOpenBot">Open @CallMeBot_txtbot</button></div>
+          <p>1. Have <b>Telegram</b> on your phone (signed up with the number above).<br>2. Click <b>Authorise CallMeBot</b>, then <b>Log in with Telegram</b> on that page and confirm on your phone. This allows it to call you.<br>3. Click <b>Send test</b> below.</p>
+          <div class="row"><button class="btn primary sm" id="sAuthBot">Authorise CallMeBot</button><button class="btn ghost sm" id="sOpenBot">Or open @CallMeBot_txtbot</button></div>
           <div class="field stack" style="border:0;padding-bottom:0"><label>Telegram @username (optional, if calls to your number don't work)</label><div class="row"><input id="sTgUser" value="${esc(s.telegramUser)}" placeholder="@yourname" /><button class="btn ghost" id="sTgSave">Save</button></div></div>
         </div>`}
         <div class="field"><label>Also send an urgent phone notification (free)</label>${sw('sNtfy', s.ntfyEnabled)}<p>${s.ntfyEnabled && s.ntfyTopic ? `Install the <b>ntfy</b> app on your phone, tap +, and subscribe to: <code class="selectable">${esc(s.ntfyTopic)}</code>` : 'Uses the free ntfy app as a backup to the call.'}</p></div>
@@ -1091,6 +1091,7 @@
     };
     $$('#sMethod [data-m]').forEach((b) => { b.onclick = async () => { await save({ contactMethod: b.dataset.m }); renderSettings(); }; });
     $('#sOpenBot') && ($('#sOpenBot').onclick = () => api.openUrl('https://t.me/CallMeBot_txtbot'));
+    $('#sAuthBot') && ($('#sAuthBot').onclick = () => api.openUrl('https://api2.callmebot.com/txt/auth.php'));
     $('#sTgSave') && ($('#sTgSave').onclick = () => save({ telegramUser: $('#sTgUser').value.trim() }, 'Saved'));
     $('#sTwSave') && ($('#sTwSave').onclick = async () => {
       const patch = { twilioSid: $('#sTwSid').value.trim(), twilioFrom: $('#sTwFrom').value.trim() };

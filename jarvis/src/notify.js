@@ -18,18 +18,29 @@ async function request(url, opts = {}, timeout = 20000) {
 }
 
 // Free: CallMeBot rings your Telegram app and reads the message aloud.
+const CALLMEBOT_AUTH = 'https://api2.callmebot.com/txt/auth.php';
+
+// CallMeBot wants the user as "+447..." or "@name" literally: it does not decode %2B / %40.
+function callmebotUser(user) {
+  const u = String(user || '').trim();
+  if (u.startsWith('@')) return '@' + encodeURIComponent(u.slice(1));
+  return '+' + u.replace(/^00/, '').replace(/[^\d]/g, '');
+}
+
 async function telegramCall(user, message) {
-  const q = new URLSearchParams({ user, text: clean(message, 250), lang: 'en-GB-Standard-B', rpt: '2', cc: 'missed' });
+  const q = `user=${callmebotUser(user)}&` + new URLSearchParams({ text: clean(message, 250), lang: 'en-GB-Standard-B', rpt: '2', cc: 'missed' });
   let r;
   try { r = await request(`https://api.callmebot.com/start.php?${q}`); } catch { r = null; }
   if (!r || !r.ok) r = await request(`http://api.callmebot.com/start.php?${q}`);
-  const body = r.text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!r.ok || /not authori|error|invalid|denied/i.test(body)) {
-    return { ok: false, error: /authori/i.test(body)
-      ? 'CallMeBot hasn\'t been authorised yet. In Telegram, send /start to @CallMeBot_txtbot, then try again.'
-      : `Telegram call failed (${r.status}): ${body.slice(0, 160)}` };
+  // Reply is an HTML page; keep just its visible text.
+  const body = r.text.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/not authori|authorization for .* not (received|found)/i.test(body)) {
+    return { ok: false, error: `CallMeBot isn't allowed to call you yet. Click "Authorise CallMeBot" in Settings (or open ${CALLMEBOT_AUTH}), log in with Telegram, then send the test again. If you use your phone number, it must be the number on your Telegram account; otherwise enter your Telegram @username instead.` };
   }
-  return { ok: true, via: 'telegram call' };
+  if (!r.ok || /\berror\b|wrong format|invalid|denied|not found/i.test(body)) {
+    return { ok: false, error: `Telegram call failed: ${body.replace(/How to use CallMeBot API.*/i, '').slice(0, 200) || `HTTP ${r.status}`}` };
+  }
+  return { ok: true, via: 'Telegram call' };
 }
 
 // Paid: Twilio places a real phone call and speaks the message.
@@ -118,4 +129,4 @@ class Contact {
   }
 }
 
-module.exports = { Contact, telegramCall, twilioCall, ntfyPush };
+module.exports = { Contact, telegramCall, twilioCall, ntfyPush, callmebotUser, CALLMEBOT_AUTH };

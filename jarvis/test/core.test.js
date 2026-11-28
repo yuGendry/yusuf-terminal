@@ -125,7 +125,7 @@ test('contact: Telegram, Twilio and ntfy requests, away detection and rate limit
     idle = 11 * 60;
     const r = await c.reachIfAway('alert', 'CPU hot', '95 C');
     assert.ok(r.ok);
-    assert.match(calls[0].url, /callmebot\.com\/start\.php\?user=%2B447000000000&text=/);
+    assert.match(calls[0].url, /callmebot\.com\/start\.php\?user=\+447000000000&text=/);
     assert.match(calls[1].url, /ntfy\.sh\/jarvis-test/);
     assert.strictEqual(calls[1].opts.headers.Priority, 'urgent');
     const again = await c.reachIfAway('alert', 'CPU hot', '95 C');
