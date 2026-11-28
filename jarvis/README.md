@@ -51,7 +51,8 @@ To build a traditional setup .exe instead, run `npm run dist` (Windows), `npm ru
 
 ## First-time setup
 
-1. **Add your Claude API key** in **Settings → AI brain**. You can get one at <https://console.anthropic.com/settings/keys>. The key is encrypted with your OS keychain and only ever sent to Anthropic. You can also set the `ANTHROPIC_API_KEY` environment variable instead.
+1. **Set up the free AI brain** in **Settings → AI brain**. Click **Install Ollama** (the free program that runs AI on your graphics card), then **Download model**. The default model is Qwen 3.8 27B (about 18 GB, best on a 24 GB card like an RTX 4090). Smaller options are listed for weaker GPUs. It's free, private and works offline. While you're gaming, JARVIS frees the GPU memory so your game gets all of it.
+   *Optional:* switch the brain to **Claude** and add an API key from <https://console.anthropic.com/settings/keys> for the smartest answers and web search. That one is paid per use.
 2. **Sign in to YouTube Music** once: go to **Game Mode → Open player** and log in. After that JARVIS can play your own playlists.
 3. **Make a Game Mode preset**: pick a game, paste a YouTube Music playlist link, and list the apps to open (e.g. `Discord`) and close (e.g. `chrome`).
 4. Optional: tell JARVIS your name in **Settings → Voice & you**, pick a voice, and turn on *Speak replies out loud*.
@@ -90,13 +91,15 @@ Everything JARVIS tracks (screen time, sessions, activity, chat) is stored only 
 |---|---|
 | Window, tray, global hotkey, IPC | `main.js`, `preload.js` |
 | UI (HTML / CSS / JS, no framework) | `renderer/index.html`, `renderer/styles.css`, `renderer/app.js` |
-| AI brain (Claude + tool loop) | `src/ai.js`, `src/tools.js` |
+| AI brain (free local AI or Claude, plus the tools) | `src/ai.js`, `src/local-ai.js`, `src/tools.js` |
 | Steam / Epic / custom library and recommendations | `src/games.js`, `src/vdf.js` |
 | Live stats, open windows, screen time, game detection | `src/monitor.js`, `src/system.js` |
 | YouTube Music player | `src/music.js` |
 | Game Mode | `src/gamemode.js` |
 | Settings and history storage | `src/store.js` |
 
-- The AI uses **Claude Opus 5.5** by default (you can switch to Sonnet, Haiku or Fable in Settings) through the official `@anthropic-ai/sdk`, with streaming, prompt caching and server-side model fallback. The agent loop runs inside the app because every tool acts on your machine.
+- **Free brain (default):** an open model running locally through Ollama's chat API with tool calling (`src/local-ai.js`). JARVIS unloads it from the GPU when a game starts.
+- **Claude brain (optional):** Claude Opus 5.5 by default (Sonnet, Haiku or Fable selectable) through the official `@anthropic-ai/sdk`, with streaming, prompt caching and server-side model fallback.
+- Both use the same tools, and the agent loop runs inside the app because every tool acts on your machine.
 - Game detection on Windows reads Steam's `RunningAppID` and matches open windows to game install folders, so it also tracks Epic and custom games.
 - Run the tests with `npm test`.

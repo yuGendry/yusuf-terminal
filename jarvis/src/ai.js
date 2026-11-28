@@ -1,13 +1,15 @@
-// JARVIS's brain: a Claude conversation with tools that act on this PC.
+// JARVIS's brain: a conversation with tools that act on this PC.
+// Two engines: the free local AI on your GPU (src/local-ai.js, via Ollama) or Claude (API key).
 // The agent loop runs here, in the app, because every tool runs on your machine.
 const Anthropic = require('@anthropic-ai/sdk');
 const os = require('os');
 const { TOOL_DEFS, executeTool } = require('./tools');
+const local = require('./local-ai');
 
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 const MAX_RESULT_CHARS = 20000;
 
-function buildSystemPrompt({ userName, osName, memories, presets }) {
+function buildSystemPrompt({ userName, osName, memories, presets, webSearch = true }) {
   const name = userName || 'the user';
   return [
     `You are JARVIS, a personal AI assistant that lives on ${name}'s PC as a desktop app (${osName}). You are calm, sharp, loyal and quietly witty, with a dry British sense of humour. You call the user ${userName ? `"${userName}"` : 'by name when you know it'} now and then, never "sir" unless they ask for it.`,
@@ -23,7 +25,7 @@ function buildSystemPrompt({ userName, osName, memories, presets }) {
     '- Use run_command for things the other tools can\'t do. On Windows it runs PowerShell. Prefer read-only commands for lookups. Never delete, overwrite or uninstall anything unless the user clearly asked for that exact thing, and say what a risky command will do before running it.',
     '- If the user declines an action, accept it and move on.',
     '- When you learn a lasting preference (favourite games, music taste, routine), save it with remember.',
-    '- Use web search for game news, patch notes, guides, or anything current.',
+    webSearch ? '- Use web search for game news, patch notes, guides, or anything current.' : '',
     presets.length ? `\nSaved Game Mode presets: ${presets.map((p) => p.name).join(', ')}.` : '',
     memories.length ? `\nThings you remember about ${name}:\n${memories.map((m) => `- ${m}`).join('\n')}` : '',
   ].join('\n');
@@ -51,8 +53,11 @@ class Jarvis {
     this.busy = false;
     this._abort = null;
     this._stream = null;
+    this.local = new local.LocalBrain({ store, ctx, send, buildSystemPrompt });
     this._repair();
   }
+
+  get provider() { return this.store.settings.provider === 'claude' ? 'claude' : 'local'; }
 
   get messages() { return this.store.chat.messages; }
 
@@ -82,6 +87,7 @@ class Jarvis {
           osName: `${os.type()} ${os.release()}`,
           memories: s.memories || [],
           presets: s.presets || [],
+          webSearch: s.webSearch !== false,
         }),
       };
     }
@@ -90,7 +96,7 @@ class Jarvis {
 
   reset() {
     this.stop();
-    this.store.chat = { messages: [] };
+    this.store.chat = { messages: [], local: [] };
     this.store.saveChat([]);
   }
 
@@ -100,6 +106,7 @@ class Jarvis {
   }
 
   history() {
+    if (this.provider === 'local') return this.local.history();
     const out = [];
     for (const m of this.messages) {
       if (typeof m.content === 'string') { out.push({ role: m.role, text: m.content }); continue; }
@@ -115,11 +122,35 @@ class Jarvis {
     return out;
   }
 
+  _contextLine() {
+    const live = this.ctx.monitor;
+    return `[Context: ${new Date().toLocaleString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` +
+      `${live.currentGame ? `; currently playing ${live.currentGame.name}` : ''}${this.ctx.gameMode.active ? '; Game Mode is on' : ''}]`;
+  }
+
+  async _askLocal(text) {
+    this.busy = true;
+    this._abort = new AbortController();
+    let spoken = '';
+    try {
+      spoken = await this.local.ask(text, this._contextLine(), this._abort.signal);
+    } catch (err) {
+      this.send('ai:error', { message: err.message || String(err) });
+    } finally {
+      this.store.saveChat(this.store.chat.messages);
+      this.busy = false;
+      this._abort = null;
+      this.send('ai:done', { text: spoken });
+    }
+    return { ok: true };
+  }
+
   async ask(text) {
     if (this.busy) return { ok: false, error: 'busy' };
+    if (this.provider === 'local') return this._askLocal(text);
     const apiKey = this.getApiKey();
     if (!apiKey) {
-      this.send('ai:error', { message: 'I need a Claude API key before I can think. Add one in Settings (get one at console.anthropic.com).' });
+      this.send('ai:error', { message: 'I need a Claude API key for Claude mode. Add one in Settings, or switch to the free local AI there.' });
       this.send('ai:done', { text: '' });
       return { ok: false };
     }
@@ -127,10 +158,7 @@ class Jarvis {
     this._abort = new AbortController();
     const client = new Anthropic({ apiKey });
     const cfg = this._config();
-    const now = new Date();
-    const live = this.ctx.monitor;
-    const contextLine = `[Context: ${now.toLocaleString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` +
-      `${live.currentGame ? `; currently playing ${live.currentGame.name}` : ''}${this.ctx.gameMode.active ? '; Game Mode is on' : ''}]`;
+    const contextLine = this._contextLine();
     this.messages.push({ role: 'user', content: [{ type: 'text', text: `${contextLine}\n${text}` }] });
     this.store.saveChat(this.messages);
 

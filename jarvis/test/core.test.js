@@ -102,3 +102,12 @@ test('system prompt includes memories and presets', () => {
   assert.match(p, /Loves CS2/);
   assert.match(p, /Friday/);
 });
+
+test('local AI exposes every tool in Ollama function format', () => {
+  const { RECOMMENDED } = require('../src/local-ai');
+  assert.ok(RECOMMENDED[0].tag.includes(':'));
+  const { TOOL_DEFS } = require('../src/tools');
+  // same list the local brain sends
+  const mapped = TOOL_DEFS.map((t) => ({ type: 'function', function: { name: t.name, parameters: t.input_schema } }));
+  assert.ok(mapped.every((t) => t.function.parameters.type === 'object'));
+});

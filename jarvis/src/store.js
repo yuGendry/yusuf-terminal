@@ -7,6 +7,10 @@ const DEFAULT_SETTINGS = {
   userName: '',
   apiKeyEnc: '',          // API key, encrypted with the OS keychain (safeStorage)
   apiKeyPlain: '',        // only used if the OS has no keychain available
+  provider: 'local',      // 'local' = free AI on your GPU (Ollama), 'claude' = Claude API
+  localModel: 'qwen3.8:27b',
+  localContext: 16384,    // tokens of conversation the local model can see
+  localThink: false,      // let the local model reason before answering (smarter, slower)
   model: 'claude-opus-5-5',
   effort: 'low',          // low = snappy chat, raise for harder requests
   voice: true,            // JARVIS speaks replies out loud
@@ -40,8 +44,9 @@ class Store {
       events: [], screen: {}, gaming: {}, sessions: [],
       ...this._read(this.files.activity, {}),
     };
-    this.chat = this._read(this.files.chat, { messages: [] });
+    this.chat = this._read(this.files.chat, { messages: [], local: [] });
     if (!Array.isArray(this.chat.messages)) this.chat.messages = [];
+    if (!Array.isArray(this.chat.local)) this.chat.local = [];
     this._timers = {};
   }
 

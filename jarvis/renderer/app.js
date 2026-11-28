@@ -107,6 +107,7 @@
       }
     }, 260);
     const data = await api.init();
+    S.localRec = await api.localRecommended();
     Object.assign(S, {
       settings: data.settings, staticInfo: data.staticInfo, library: data.library, monitor: data.monitor,
       activity: data.activity, music: data.music, gameMode: data.gameMode, platform: data.platform,
@@ -117,7 +118,14 @@
     $('#boot').classList.add('done');
     renderAll();
     renderChatHistory(data.chat || []);
-    if (!S.settings.hasApiKey) setTimeout(() => toast('Welcome to JARVIS', 'Add your Claude API key in Settings so I can talk and take actions.'), 1200);
+    if (S.settings.provider === 'claude') {
+      if (!S.settings.hasApiKey) setTimeout(() => toast('Welcome to JARVIS', 'Add your Claude API key in Settings, or switch to the free local AI.'), 1200);
+    } else {
+      api.localStatus().then((st) => {
+        S.localStatus = st;
+        if (!st.running || !st.hasModel) setTimeout(() => toast('Set up your free AI', 'Settings → AI brain: two clicks and JARVIS can talk, no API key needed.'), 1200);
+      });
+    }
   }
 
   function renderAll() {
@@ -138,6 +146,7 @@
     if (view === 'activity') api.activity().then((a) => { S.activity = a; renderActivity(); });
     if (view === 'chat') setTimeout(() => $('#chatInput').focus(), 50);
     if (view === 'dashboard') loadProcs();
+    if (view === 'settings') refreshLocalBox();
   }
   $$('.nav').forEach((n) => n.addEventListener('click', () => go(n.dataset.view)));
   document.addEventListener('click', (e) => {
@@ -388,7 +397,7 @@
     get_system_status: 'Checking system status', get_running_apps: 'Looking at open apps', get_activity: 'Reviewing activity', list_games: 'Scanning your library',
     launch_game: 'Launching game', open_app: 'Opening app', close_app: 'Closing app', open_url: 'Opening link', open_path: 'Opening', play_music: 'Playing music',
     music_control: 'Music', now_playing: 'Checking what\'s playing', start_game_mode: 'Engaging Game Mode', stop_game_mode: 'Ending Game Mode', set_volume: 'Setting volume',
-    power_action: 'Power', run_command: 'Running command', remember: 'Remembering', forget: 'Forgetting', web_search: 'Searching the web',
+    power_action: 'Power', run_command: 'Running command', thinking: 'Thinking it through', remember: 'Remembering', forget: 'Forgetting', web_search: 'Searching the web',
   };
   function toolDetail(name, input) {
     if (!input) return '';
@@ -468,7 +477,8 @@
     if (cur && cur.bubble && !cur.text) cur.bubble.closest('.msg').remove();
     addMsg('ai', `⚠️ ${message}`, 'err');
     cur = null;
-    if (/API key/i.test(message)) toast('API key needed', 'Open Settings → AI Brain to add it.', 'bad');
+    if (/API key/i.test(message)) toast('API key needed', 'Open Settings → AI brain.', 'bad');
+    if (/Ollama|local AI|isn't downloaded/i.test(message)) toast('Free AI not set up yet', 'Open Settings → AI brain to finish setup.', 'bad');
   });
 
   const input = $('#chatInput');
@@ -839,21 +849,106 @@
   }
 
   // ---------------- settings ----------------
+  // ---- free local AI (Ollama) setup box ----
+  let localBusy = null; // 'install' | 'pull'
+  function localModelOptions(current) {
+    const rec = S.localRec || [];
+    const installed = (S.localStatus && S.localStatus.models) || [];
+    const opts = rec.map((m) => [m.tag, m.label]);
+    for (const m of installed) if (!opts.some(([t]) => t === m.name)) opts.push([m.name, `${m.name} (installed, ${m.sizeGB} GB)`]);
+    if (current && !opts.some(([t]) => t === current)) opts.push([current, current]);
+    return opts.map(([v, l]) => `<option value="${esc(v)}" ${v === current ? 'selected' : ''}>${esc(l)}</option>`).join('') + '<option value="__custom">Other model…</option>';
+  }
+  async function refreshLocalBox() {
+    const box = $('#localBox');
+    if (!box) return;
+    if (localBusy) return;
+    const st = await api.localStatus();
+    S.localStatus = st;
+    if (!$('#localBox')) return;
+    const model = S.settings.localModel;
+    const rec = (S.localRec || []).find((m) => m.tag === model);
+    let html;
+    if (!st.installed) {
+      html = `<b>Step 1 of 2: install Ollama</b><p>Ollama is the free program that runs AI models on your graphics card. JARVIS can install it for you.</p>
+        <div class="row"><button class="btn primary" id="lInstall">Install Ollama</button><button class="btn ghost" id="lRecheck">I installed it, check again</button></div>`;
+    } else if (!st.running) {
+      html = `<b>Ollama is installed but not running</b><p>Start it to use the free AI.</p><div class="row"><button class="btn primary" id="lStart">Start Ollama</button></div>`;
+    } else if (!st.hasModel) {
+      html = `<b>Step 2 of 2: download the AI model</b><p><b>${esc(model)}</b>${rec ? ` is about ${rec.sizeGB} GB` : ''}. It's a one-time download and is saved on your PC.</p>
+        <div class="row"><button class="btn primary" id="lPull">Download model</button></div>`;
+    } else {
+      html = `<b class="keyok" style="font-size:14px">✓ Free AI ready</b><p>${esc(model)} running on your GPU with Ollama ${esc(st.version || '')}. No API key needed.</p>
+        <div class="row"><button class="btn ghost sm" id="lTest">Say hello</button></div>`;
+    }
+    box.innerHTML = html + '<div class="meter hidden" id="lMeter"><i style="width:0"></i></div><p class="small muted" id="lProg"></p>';
+    $('#lRecheck', box) && ($('#lRecheck', box).onclick = refreshLocalBox);
+    $('#lTest', box) && ($('#lTest', box).onclick = () => askJarvis('Hey JARVIS, are you online? Tell me in one line how my PC is doing.'));
+    $('#lStart', box) && ($('#lStart', box).onclick = async () => { $('#lProg').textContent = 'Starting…'; await api.localStart(); refreshLocalBox(); });
+    $('#lInstall', box) && ($('#lInstall', box).onclick = async () => {
+      localBusy = 'install';
+      $('#lInstall').disabled = true;
+      $('#lProg').textContent = 'Installing Ollama… this can take a minute.';
+      const r = await api.localInstall();
+      localBusy = null;
+      if (!r.ok && r.openedDownloadPage) toast('Download Ollama', 'I opened ollama.com in your browser. Install it, then click "check again".');
+      refreshLocalBox();
+    });
+    $('#lPull', box) && ($('#lPull', box).onclick = async () => {
+      localBusy = 'pull';
+      $('#lPull').outerHTML = '<button class="btn danger" id="lCancel">Cancel download</button>';
+      $('#lCancel').onclick = () => api.localCancelPull();
+      $('#lMeter').classList.remove('hidden');
+      $('#lProg').textContent = 'Starting download…';
+      const r = await api.localPull(model);
+      localBusy = null;
+      if (r.ok) toast('AI model downloaded', 'JARVIS is ready to talk, for free.', 'good');
+      else toast('Download stopped', r.error || '', 'bad');
+      S.settings = await api.updateSettings({});
+      renderSettings();
+    });
+  }
+  api.on.localProgress((p) => {
+    const m = $('#lMeter');
+    const t = $('#lProg');
+    if (!t) return;
+    if (p.total) {
+      m && m.classList.remove('hidden');
+      const pct = Math.min(100, (p.completed / p.total) * 100);
+      if (m) $('i', m).style.width = `${pct}%`;
+      t.textContent = `${p.status || 'Downloading'}: ${fmtBytes(p.completed)} of ${fmtBytes(p.total)} (${pct.toFixed(0)}%)`;
+    } else t.textContent = p.status || '';
+  });
+
   function sw(id, checked) { return `<span class="switch"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''}/><span></span></span>`; }
   function renderSettings() {
     const s = S.settings;
     const models = [['claude-opus-5-5', 'Claude Opus 5.5 (recommended)'], ['claude-sonnet-5-5', 'Claude Sonnet 5.5 (faster, cheaper)'], ['claude-haiku-5-5', 'Claude Haiku 5.5 (fastest, cheapest)'], ['claude-fable-5-2', 'Claude Fable 5.2 (most capable)']];
     const enVoices = voices.filter((v) => /^en/i.test(v.lang));
+    const isLocal = s.provider !== 'claude';
     $('#settingsForm').innerHTML = `
       <div class="panel">
         <div class="panel-head"><h2>${icon('i-chat')}AI brain</h2></div>
+        <div class="field stack"><label>Which AI should JARVIS use?</label>
+          <div class="seg brain-seg" id="sProvider">
+            <button data-prov="local" class="${isLocal ? 'on' : ''}">Free: runs on your PC</button>
+            <button data-prov="claude" class="${isLocal ? '' : 'on'}">Claude: API key</button>
+          </div>
+          <p>${isLocal ? 'Free forever, private and offline. It runs an open AI model on your graphics card using Ollama.' : 'The smartest option, but it needs a paid Claude API key.'}</p></div>
+        ${isLocal ? `
+        <div class="localbox" id="localBox"><span class="muted">Checking the local AI…</span></div>
+        <div class="field"><label>Model</label><select id="sLocalModel">${localModelOptions(s.localModel)}</select><p>Bigger models are smarter but use more video memory. After changing, click Download if it isn't on your PC yet.</p></div>
+        <div class="field"><label>Think before answering</label>${sw('sThink', s.localThink)}<p>Smarter on tricky questions, but a few seconds slower. Off is best for quick commands.</p></div>
+        <div class="field"><label>Conversation memory</label><select id="sCtx">${[[8192, 'Short (8K)'], [16384, 'Normal (16K)'], [32768, 'Long (32K)']].map(([v, l]) => `<option value="${v}" ${Number(s.localContext) === v ? 'selected' : ''}>${l}</option>`).join('')}</select><p>Longer remembers more of the chat but uses more video memory.</p></div>
+        ` : `
         <div class="field stack"><label>Claude API key ${s.hasApiKey ? `<span class="keyok">✓ connected (${esc(s.apiKeyHint)})</span>` : ''}</label>
           <div class="row"><input type="password" id="sKey" placeholder="${s.hasApiKey ? 'Paste a new key to replace it' : 'sk-ant-…'}" /><button class="btn primary" id="sKeySave">Save</button>${s.hasApiKey ? '<button class="btn ghost" id="sKeyDel">Remove</button>' : ''}</div>
           <p>Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank" style="color:var(--accent)">console.anthropic.com</a>. It's encrypted with your OS keychain and never leaves this PC except to talk to Claude.</p></div>
         <div class="field"><label>Model</label><select id="sModel">${models.map(([v, l]) => `<option value="${v}" ${s.model === v ? 'selected' : ''}>${l}</option>`).join('')}</select><p>Takes effect on your next new chat.</p></div>
         <div class="field"><label>Thinking effort</label><select id="sEffort">${['low', 'medium', 'high'].map((v) => `<option ${s.effort === v ? 'selected' : ''}>${v}</option>`).join('')}</select><p>Low is snappy for everyday commands. Raise it for tricky questions.</p></div>
-        <div class="field"><label>Ask before risky actions</label>${sw('sConfirm', s.confirmActions)}<p>Shell commands, closing apps and power actions pop up an Allow / Deny prompt first. Turn off to give JARVIS full unattended control.</p></div>
         <div class="field"><label>Web search</label>${sw('sWeb', s.webSearch)}<p>Lets JARVIS look up game news, patch notes and guides.</p></div>
+        `}
+        <div class="field"><label>Ask before risky actions</label>${sw('sConfirm', s.confirmActions)}<p>Shell commands, closing apps and power actions pop up an Allow / Deny prompt first. Turn off to give JARVIS full unattended control.</p></div>
       </div>
 
       <div class="panel">
@@ -901,20 +996,39 @@
 
     const save = async (patch, msg) => { S.settings = await api.updateSettings(patch); if (msg) toast(msg, '', 'good'); return S.settings; };
     const bindSwitch = (id, key) => { $(`#${id}`).onchange = (e) => save({ [key]: e.target.checked }); };
-    bindSwitch('sConfirm', 'confirmActions'); bindSwitch('sWeb', 'webSearch'); bindSwitch('sPerf', 'highPerfDuringGameMode');
+    bindSwitch('sConfirm', 'confirmActions'); bindSwitch('sPerf', 'highPerfDuringGameMode');
+    $$('#sProvider [data-prov]').forEach((b) => { b.onclick = async () => {
+      if (b.dataset.prov === (isLocal ? 'local' : 'claude')) return;
+      await save({ provider: b.dataset.prov }, b.dataset.prov === 'local' ? 'Switched to the free local AI' : 'Switched to Claude');
+      renderChatHistory(await api.chatHistory());
+      renderSettings();
+    }; });
+    if (isLocal) {
+      bindSwitch('sThink', 'localThink');
+      $('#sCtx').onchange = (e) => save({ localContext: Number(e.target.value) });
+      $('#sLocalModel').onchange = async (e) => {
+        let v = e.target.value;
+        if (v === '__custom') { v = (prompt('Ollama model tag (e.g. qwen3.8:27b):') || '').trim(); if (!v) { renderSettings(); return; } }
+        await save({ localModel: v }, `Model: ${v}`);
+        renderSettings();
+      };
+      refreshLocalBox();
+    } else {
+      bindSwitch('sWeb', 'webSearch');
+      $('#sModel').onchange = (e) => save({ model: e.target.value }, 'Model saved: used from your next new chat');
+      $('#sEffort').onchange = (e) => save({ effort: e.target.value });
+      $('#sKeySave').onclick = async () => {
+        const k = $('#sKey').value.trim();
+        if (!k) return;
+        await save({ apiKey: k }, 'API key saved');
+        renderSettings();
+      };
+      $('#sKeyDel') && ($('#sKeyDel').onclick = async () => { await save({ apiKey: '' }, 'API key removed'); renderSettings(); });
+    }
     bindSwitch('sBoot', 'startWithSystem'); bindSwitch('sMin', 'startMinimized'); bindSwitch('sFocus', 'focusTracking');
     $('#sVoice').onchange = async (e) => { await save({ voice: e.target.checked }); syncVoiceBtn(); };
-    $('#sModel').onchange = (e) => save({ model: e.target.value }, 'Model saved: used from your next new chat');
-    $('#sEffort').onchange = (e) => save({ effort: e.target.value });
     $('#sVoiceName').onchange = (e) => save({ voiceName: e.target.value });
     $('#sVoiceTest').onclick = () => speak(`Good ${new Date().getHours() < 12 ? 'morning' : 'evening'}${userName() ? ', ' + userName() : ''}. All systems are online and your games are ready.`);
-    $('#sKeySave').onclick = async () => {
-      const k = $('#sKey').value.trim();
-      if (!k) return;
-      await save({ apiKey: k }, 'API key saved');
-      renderSettings();
-    };
-    $('#sKeyDel') && ($('#sKeyDel').onclick = async () => { await save({ apiKey: '' }, 'API key removed'); renderSettings(); });
     $('#sNameSave').onclick = async () => { await save({ userName: $('#sName').value.trim() }, 'Name saved'); renderDashboard(); };
     $('#sSteamSave').onclick = async () => { await save({ steamPath: $('#sSteam').value.trim() }, 'Rescanning library…'); };
     $('#sMusicSave').onclick = () => save({ musicHome: $('#sMusicHome').value.trim() || 'https://music.youtube.com/' }, 'Saved');

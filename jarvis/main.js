@@ -10,6 +10,7 @@ const { Monitor } = require('./src/monitor');
 const { Music } = require('./src/music');
 const { GameMode } = require('./src/gamemode');
 const { Jarvis } = require('./src/ai');
+const localAI = require('./src/local-ai');
 
 const APP_ID = 'com.yugendry.jarvis';
 
@@ -279,6 +280,22 @@ function registerIpc() {
   handle('ai:reset', () => { jarvis.reset(); return { ok: true }; });
   handle('ai:history', () => jarvis.history());
 
+  // Free local AI (Ollama) setup.
+  let pullAbort = null;
+  handle('local:status', () => localAI.status(store.settings.localModel));
+  handle('local:recommended', () => localAI.RECOMMENDED);
+  handle('local:install', () => localAI.install((p) => send('local:progress', p)));
+  handle('local:start', () => localAI.ensureRunning());
+  handle('local:pull', async (model) => {
+    pullAbort = new AbortController();
+    const m = model || store.settings.localModel;
+    const r = await localAI.pull(m, (p) => send('local:progress', { ...p, model: m }), pullAbort.signal).catch((e) => ({ ok: false, error: pullAbort.signal.aborted ? 'Download cancelled.' : e.message }));
+    pullAbort = null;
+    if (r.ok) store.logEvent('system', `Downloaded AI model ${m}`);
+    return r;
+  });
+  handle('local:cancelPull', () => { if (pullAbort) pullAbort.abort(); });
+
   handle('win:minimize', () => win.minimize());
   handle('win:maximize', () => (win.isMaximized() ? win.unmaximize() : win.maximize()));
   handle('win:close', () => win.close());
@@ -310,6 +327,8 @@ app.whenReady().then(async () => {
   monitor.on('alert', (a) => { send('alert', a); notify(`JARVIS · ${a.title}`, a.detail); });
   monitor.on('game', (g) => {
     send('game', g);
+    // Free the GPU memory the local AI holds so the game gets all of it.
+    if (g.type === 'start' && store.settings.provider !== 'claude') localAI.unload(store.settings.localModel);
     if (g.type === 'end') {
       if (g.game.minutes >= 5) notify('GG', `You played ${g.game.name} for ${g.game.minutes >= 60 ? `${Math.floor(g.game.minutes / 60)}h ${g.game.minutes % 60}m` : `${g.game.minutes} min`}.`);
       if (gameMode.active && gameMode.active.preset.gameId === g.game.id) gameMode.disengage();

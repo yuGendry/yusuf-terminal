@@ -458,3 +458,11 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
   .nav { justify-content: center; }
   .ask-btn { justify-content: center; }
 }
+
+/* free local AI setup */
+.brain-seg { display: flex; width: 100%; }
+.brain-seg button { flex: 1; padding: 10px 12px; font-size: 13px; font-weight: 600; }
+.localbox { margin: 6px 0 4px; padding: 14px 16px; border: 1px solid var(--line-hi); border-radius: 12px; background: rgba(63, 224, 255, .05); }
+.localbox p { margin: 6px 0 10px; color: var(--text-2); font-size: 12.5px; }
+.localbox .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.localbox .meter { margin-top: 12px; }
