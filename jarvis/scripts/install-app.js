@@ -95,8 +95,22 @@ const linksFile = path.join(os.tmpdir(), `jarvis-links-${Date.now()}.json`);
 run(exePath, ['--create-shortcuts', linksFile]);
 let links = [];
 try { links = JSON.parse(fs.readFileSync(linksFile, 'utf8')); fs.rmSync(linksFile, { force: true }); } catch { /* none */ }
+if (!links.length) {
+  // Fallback: make them with Windows Script Host.
+  const icon = path.join(appDir, 'assets', 'icon.ico');
+  const ps = [
+    '$s = New-Object -ComObject WScript.Shell',
+    "$sm = [Environment]::GetFolderPath('Programs')",
+    "$dt = [Environment]::GetFolderPath('Desktop')",
+    'foreach ($p in @((Join-Path $sm "JARVIS.lnk"), (Join-Path $dt "JARVIS.lnk"))) {',
+    `  $l = $s.CreateShortcut($p); $l.TargetPath = '${exePath.replace(/'/g, "''")}'; $l.WorkingDirectory = '${target.replace(/'/g, "''")}'; $l.IconLocation = '${icon.replace(/'/g, "''")},0'; $l.Description = 'JARVIS'; $l.Save(); Write-Output $p`,
+    '}',
+  ].join('\r\n');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps], { encoding: 'utf8', windowsHide: true });
+  links = String(r.stdout || '').split(/\r?\n/).map((x) => x.trim()).filter((x) => x.endsWith('.lnk') && fs.existsSync(x));
+}
 links.forEach((l) => console.log(`  ${l}`));
-if (!links.length) console.log('  (could not create shortcuts - you can still run JARVIS.exe from the install folder)');
+if (!links.length) console.log(`  (could not create shortcuts - you can still run ${exePath})`);
 
 // 7. Uninstaller + "Installed apps" entry.
 step('Registering in Windows Installed apps');

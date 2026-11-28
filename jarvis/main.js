@@ -26,7 +26,7 @@ if (process.argv.includes('--create-shortcuts')) {
     for (const lnk of links) {
       try {
         fs.mkdirSync(path.dirname(lnk), { recursive: true });
-        const ok = shell.writeShortcutLink(lnk, 'replace', {
+        const ok = shell.writeShortcutLink(lnk, 'create', { // 'create' also overwrites an existing one
           target: process.execPath,
           cwd: path.dirname(process.execPath),
           description: 'JARVIS - your PC\'s AI assistant',
