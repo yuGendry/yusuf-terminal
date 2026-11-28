@@ -132,6 +132,17 @@ function createWindow() {
     frame: false, show: false, backgroundColor: '#04070c', icon: ICON, title: 'JARVIS',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });
+  // Tell Windows how to relaunch JARVIS from a taskbar pin (otherwise pinning a
+  // `npm start` window saves bare electron.exe, which opens an empty Electron app).
+  if (process.platform === 'win32') {
+    win.setAppDetails({
+      appId: APP_ID,
+      appIconPath: path.join(__dirname, 'assets', 'icon.ico'),
+      appIconIndex: 0,
+      relaunchCommand: app.isPackaged ? `"${process.execPath}"` : `"${process.execPath}" "${app.getAppPath()}"`,
+      relaunchDisplayName: 'JARVIS',
+    });
+  }
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => { if (!(store.settings.startMinimized && process.argv.includes('--hidden'))) win.show(); });
   win.on('close', (e) => {
