@@ -944,7 +944,8 @@
     if (t) t.textContent = localProgressText;
   });
 
-  function sw(id, checked) { return `<span class="switch"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''}/><span></span></span>`; }
+  // A <label> wrapper makes clicking the slider toggle the (hidden) checkbox.
+  function sw(id, checked) { return `<label class="switch"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''}/><span></span></label>`; }
   function renderSettings() {
     const s = S.settings;
     const models = [['claude-opus-5-5', 'Claude Opus 5.5 (recommended)'], ['claude-sonnet-5-5', 'Claude Sonnet 5.5 (faster, cheaper)'], ['claude-haiku-5-5', 'Claude Haiku 5.5 (fastest, cheapest)'], ['claude-fable-5-2', 'Claude Fable 5.2 (most capable)']];
