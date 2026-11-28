@@ -7,6 +7,8 @@
   "author": "yuGendry",
   "license": "MIT",
   "scripts": {
+    "postinstall": "node scripts/ensure-electron.js",
+    "prestart": "node scripts/ensure-electron.js",
     "start": "electron .",
     "test": "node --test test/*.test.js",
     "dist": "electron-builder --win",
@@ -24,10 +26,31 @@
   "build": {
     "appId": "com.yugendry.jarvis",
     "productName": "JARVIS",
-    "files": ["main.js", "preload.js", "src/**/*", "renderer/**/*", "assets/**/*", "package.json"],
-    "win": { "target": "nsis", "icon": "assets/icon.png" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "JARVIS" },
-    "mac": { "icon": "assets/icon.png" },
-    "linux": { "target": "AppImage", "icon": "assets/icon.png" }
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json",
+      "!scripts/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "JARVIS"
+    },
+    "mac": {
+      "icon": "assets/icon.png"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "assets/icon.png"
+    }
   }
 }
