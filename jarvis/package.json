@@ -10,6 +10,7 @@
     "postinstall": "node scripts/ensure-electron.js",
     "prestart": "node scripts/ensure-electron.js",
     "start": "electron .",
+    "install-app": "node scripts/install-app.js",
     "test": "node --test test/*.test.js",
     "dist": "electron-builder --win",
     "dist:mac": "electron-builder --mac",

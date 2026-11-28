@@ -21,7 +21,15 @@ Press **Ctrl + Alt + J** anywhere to summon JARVIS. Press **Ctrl + K** inside th
 
 ### Make it a proper installed app
 
-Double-click **`Build Installer.bat`**. It creates `dist/JARVIS Setup 1.0.0.exe`. Run it and JARVIS installs like any other program, with a Start Menu entry, a desktop shortcut and an uninstaller. In **Settings → System**, turn on *Start JARVIS when the PC starts* so it's always there in the tray.
+In the `jarvis` folder, open a command window (click the address bar, type `cmd`, press Enter) and run:
+
+```bash
+npm run install-app
+```
+
+This copies JARVIS to `%LOCALAPPDATA%\Programs\JARVIS`, adds it to the Start menu and desktop, and lists it in **Settings → Apps → Installed apps** so you can uninstall it like any program. You don't need admin rights. Afterwards you can delete the downloaded folder. Turn on **Settings → System → Start JARVIS when the PC starts** so it's always in the tray. Your settings and API key carry over.
+
+To update later, download the new version and run `npm install` and `npm run install-app` again.
 
 ### From a terminal
 
@@ -37,7 +45,7 @@ npm install
 npm start
 ```
 
-To build the installer, run `npm run dist` (Windows), `npm run dist:mac` or `npm run dist:linux`.
+To build a traditional setup .exe instead, run `npm run dist` (Windows), `npm run dist:mac` or `npm run dist:linux`.
 
 ---
 

@@ -11,11 +11,42 @@ const { Music } = require('./src/music');
 const { GameMode } = require('./src/gamemode');
 const { Jarvis } = require('./src/ai');
 
+const APP_ID = 'com.yugendry.jarvis';
+
+// Installer helper: `JARVIS.exe --create-shortcuts <out.json>` makes the Start Menu and
+// Desktop shortcuts (with the right icon and taskbar ID), writes their paths, and exits.
+if (process.argv.includes('--create-shortcuts')) {
+  app.setName('JARVIS');
+  app.whenReady().then(() => {
+    const out = process.argv[process.argv.indexOf('--create-shortcuts') + 1];
+    const startMenu = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
+    const links = [path.join(startMenu, 'JARVIS.lnk'), path.join(app.getPath('desktop'), 'JARVIS.lnk')];
+    const made = [];
+    for (const lnk of links) {
+      try {
+        fs.mkdirSync(path.dirname(lnk), { recursive: true });
+        const ok = shell.writeShortcutLink(lnk, 'replace', {
+          target: process.execPath,
+          cwd: path.dirname(process.execPath),
+          description: 'JARVIS - your PC\'s AI assistant',
+          icon: path.join(__dirname, 'assets', 'icon.ico'),
+          iconIndex: 0,
+          appUserModelId: APP_ID,
+        });
+        if (ok) made.push(lnk);
+      } catch (e) { console.error('shortcut failed', lnk, e.message); }
+    }
+    if (out) fs.writeFileSync(out, JSON.stringify(made));
+    app.exit(made.length ? 0 : 1);
+  });
+  return;
+}
+
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 app.setName('JARVIS');
 // Let YouTube Music start playing without a click, even while its window is hidden.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-if (process.platform === 'win32') app.setAppUserModelId('com.yugendry.jarvis');
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 
 let win = null;
 let tray = null;
@@ -168,7 +199,9 @@ function registerHotkey() {
 
 function applyLoginItem() {
   if (process.platform === 'linux') return;
-  app.setLoginItemSettings({ openAtLogin: !!store.settings.startWithSystem, args: ['--hidden'] });
+  // Installed copies run JARVIS.exe directly; `npm start` runs electron.exe and needs the app folder too.
+  const args = app.isPackaged ? ['--hidden'] : [app.getAppPath(), '--hidden'];
+  app.setLoginItemSettings({ openAtLogin: !!store.settings.startWithSystem, args });
 }
 
 // ---------- IPC ----------
