@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nakarat · Lyric Video</title>
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<style>
+  :root { --u: 8px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Inter, system-ui, sans-serif; color: #fff; }
+  body { display: grid; place-items: center; }
+  #bgblur { position: fixed; inset: 0; background: radial-gradient(ellipse at center, #1a0f1f 0%, #000 70%); }
+  #stage { position: relative; overflow: hidden; background: #000; box-shadow: 0 0 80px rgba(0,0,0,.8); }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  .ov { position: absolute; inset: 0; pointer-events: none; }
+
+  /* karaoke lyrics */
+  .lyr { position: absolute; left: 6%; right: 6%; text-align: center; font-family: Anton, Impact, sans-serif;
+         text-transform: uppercase; line-height: 1.18; letter-spacing: .01em; opacity: 0; }
+  .lyr .w { display: inline-block; margin: 0 .14em; color: rgba(255,255,255,.18); transform-origin: 50% 80%;
+            transition: none; }
+  .lyr .w.on { color: #fff; }
+  .lyr .w.now { color: #fff; }
+  #lyrHeart { top: 63%; font-size: calc(var(--u) * 5.6); }
+  #lyrHeart .w.on { text-shadow: 0 0 calc(var(--u)*1.6) rgba(255,40,70,.85), 0 0 calc(var(--u)*.4) rgba(255,120,140,.9); }
+  #lyrHeart .w.pat { color: rgba(255,60,90,.25); }
+  #lyrHeart .w.pat.on { color: #ff2b55; text-shadow: 0 0 calc(var(--u)*2) rgba(255,30,70,1); }
+  #lyrClock { top: 64%; font-size: calc(var(--u) * 5.2); }
+  #lyrClock .w.on { color: #f3e7c9; text-shadow: 0 0 calc(var(--u)*1.4) rgba(120,170,255,.7); }
+  #lyrClock .w { color: rgba(220,230,255,.16); }
+  .sub { display: block; font-family: Inter, sans-serif; font-weight: 600; text-transform: lowercase; letter-spacing: .3em;
+         font-size: calc(var(--u) * 1.3); color: rgba(255,255,255,.45); margin-bottom: calc(var(--u) * 1.2); }
+
+  /* speech bubbles */
+  .bub { position: absolute; padding: calc(var(--u)*1.3) calc(var(--u)*2); background: #fff; color: #111;
+         border: calc(var(--u)*.35) solid #111; border-radius: calc(var(--u)*3);
+         font-family: Caveat, 'Comic Sans MS', cursive; font-weight: 700; font-size: calc(var(--u)*3.9); line-height: 1.05;
+         max-width: 62%; width: max-content; text-align: center; opacity: 0; transform-origin: 50% 120%;
+         box-shadow: calc(var(--u)*.6) calc(var(--u)*.6) 0 rgba(0,0,0,.55); }
+  .bub::after { content: ""; position: absolute; bottom: calc(var(--u)*-2.2); width: calc(var(--u)*2.4); height: calc(var(--u)*2.4);
+         background: #fff; border-right: calc(var(--u)*.35) solid #111; border-bottom: calc(var(--u)*.35) solid #111; }
+  .bub.tl::after { left: 22%; transform: skewX(25deg) rotate(45deg); }
+  .bub.tr::after { right: 22%; transform: skewX(-25deg) rotate(45deg); }
+  .bub .w { display: inline-block; margin: 0 .12em; color: rgba(0,0,0,.12); }
+  .bub .w.on { color: #111; }
+  .bub .w.hot.on { color: #d0102e; }
+
+  /* UI */
+  #ui { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.72); z-index: 5;
+        transition: opacity .4s; text-align: center; }
+  #ui.hide { opacity: 0; pointer-events: none; }
+  #play { all: unset; cursor: pointer; width: calc(var(--u)*11); height: calc(var(--u)*11); border-radius: 50%;
+          background: #ff2b55; display: grid; place-items: center; box-shadow: 0 0 calc(var(--u)*4) rgba(255,43,85,.6);
+          transition: transform .15s; }
+  #play:hover { transform: scale(1.07); }
+  #play svg { width: 42%; margin-left: 8%; }
+  #play[disabled] { background: #333; box-shadow: none; cursor: default; }
+  #ui h1 { font-family: Anton, sans-serif; font-weight: 400; font-size: calc(var(--u)*4.4); margin: calc(var(--u)*3) 0 calc(var(--u)*.6); letter-spacing: .04em; }
+  #ui p { margin: 0; font-size: calc(var(--u)*1.5); color: #aaa; letter-spacing: .25em; text-transform: uppercase; }
+  #bar { position: absolute; left: 0; bottom: 0; height: calc(var(--u)*.35); background: #ff2b55; width: 0; z-index: 4; opacity: .85; }
+  #hint { position: fixed; bottom: 12px; right: 16px; font-size: 12px; color: #555; letter-spacing: .1em; }
+  body.rec #ui, body.rec #bar, body.rec #hint, body.rec #bgblur { display: none; }
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="bgblur"></div>
+<div id="stage">
+  <div class="ov" id="ovl">
+    <div class="lyr" id="lyrHeart"></div>
+    <div class="lyr" id="lyrClock"></div>
+    <div class="bub tl" id="bubA"></div>
+    <div class="bub tr" id="bubB"></div>
+  </div>
+  <div id="bar"></div>
+  <div id="ui">
+    <div>
+      <button id="play" disabled aria-label="Oynat"><svg viewBox="0 0 24 24"><path fill="#fff" d="M5 3l16 9-16 9z"/></svg></button>
+      <h1>NAKARAT</h1>
+      <p id="status">yükleniyor…</p>
+    </div>
+  </div>
+</div>
+<div id="hint">boşluk: oynat / durdur · R: baştan</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+const params = new URLSearchParams(location.search);
+const REC = params.has('record');
+if (REC) document.body.classList.add('rec');
+
+/* ───────────── timing (seconds inside assets/chorus.m4a, which starts at 0:31.5 of the song) ───────────── */
+const OFFSET = 31.5;                 // song time of clip 0
+const DUR = 18.5;
+const L = (words) => words.map(([w, t]) => ({ w, t: t - OFFSET }));
+const LINES = {
+  l1: L([['Bana',33.00],['yazmasan',33.32],['bile',34.02]]),
+  l2: L([['yine',34.20],['de',34.84],['pat',35.00],['pat',35.30],['atıyor',35.56],['hep',36.00],['benim',36.26],['kalbim',36.48]]),
+  l3: L([['gece',37.00],['geç',37.16],['saatte',37.46]]),
+  l4: L([['tek',38.34],['başıma',38.70],['dönüyor',39.04],['yine',39.56],['tüm',39.84],['dertlerim',40.22]]),
+  l5: L([['adın',40.94],['geçince',41.28],['bile',41.72]]),
+  l6: L([['titriyor',42.00],['elime',42.88],['aldığım',43.26],['her',43.80],['satırım',44.08]]),
+  l7: L([['sen',44.78],['yoksun',45.02],['diye',45.56]]),
+  l8: L([['dönmüyor',45.88],['kafamdaki',46.96],['o',47.36],['son',47.68],['ışığım',48.00]]),
+};
+// scene cuts (clip time)
+const CUTS = [
+  { id: 'phone', t: 0 },
+  { id: 'heart', t: 34.98 - OFFSET },   // lands right on the first "pat"
+  { id: 'clock', t: 36.98 - OFFSET },
+  { id: 'npc',   t: 40.90 - OFFSET },
+  { id: 'spot',  t: 44.74 - OFFSET },
+];
+const sceneAt = t => { let s = CUTS[0]; for (const c of CUTS) if (t >= c.t) s = c; return s; };
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+
+/* ───────────── stage / renderer ───────────── */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: REC });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);
+
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
+composer.addPass(renderPass);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.5, 0.85);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const fx = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uShift: { value: 0 }, uFlash: { value: 0 },
+              uFade: { value: 1 }, uVig: { value: 1.1 }, uGrain: { value: 0.06 }, uRes: { value: new THREE.Vector2(1, 1) } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uTime,uShift,uFlash,uFade,uVig,uGrain; uniform vec2 uRes; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+    void main(){
+      vec2 uv=vUv; vec2 c=uv-.5;
+      float band = step(.5, h(vec2(floor(uv.y*28.), floor(uTime*24.)))) * uShift;
+      uv.x += (h(vec2(floor(uv.y*60.),floor(uTime*30.)))-.5)*band*.6;
+      vec2 d = c*uShift*.9 + vec2(uShift*.35,0.);
+      vec3 col = vec3(texture2D(tDiffuse,uv+d).r, texture2D(tDiffuse,uv).g, texture2D(tDiffuse,uv-d).b);
+      col *= 1. - uVig*dot(c*vec2(1.,.8),c*vec2(1.,.8))*1.15;
+      col += (h(uv*uRes+fract(uTime*7.3))-.5)*uGrain;
+      col = mix(col, vec3(1.), uFlash);
+      gl_FragColor = vec4(col*uFade,1.);
+    }`
+});
+composer.addPass(fx);
+
+let W = 540, H = 960;
+function layout() {
+  const ar = 9 / 16;
+  if (REC) { W = +params.get('w') || 1080; H = +params.get('h') || 1920; }
+  else {
+    const vw = innerWidth, vh = innerHeight;
+    H = Math.min(vh, vw / ar); W = Math.round(H * ar); H = Math.round(H);
+  }
+  stage.style.width = W + 'px'; stage.style.height = H + 'px';
+  document.documentElement.style.setProperty('--u', (H / 100) + 'px');
+  const pr = REC ? 1 : Math.min(devicePixelRatio, 2);
+  renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
+  composer.setPixelRatio(pr); composer.setSize(W, H);
+  fx.uniforms.uRes.value.set(W * pr, H * pr);
+  for (const s of Object.values(SCENES)) { s.camera.aspect = W / H; s.camera.updateProjectionMatrix(); }
+}
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+/* ───────────── loading ───────────── */
+const status = document.getElementById('status');
+const manager = new THREE.LoadingManager();
+manager.onProgress = (u, a, b) => { status.textContent = `yükleniyor… ${Math.round(a / b * 100)}%`; };
+const gltfL = new GLTFLoader(manager), fbxL = new FBXLoader(manager), texL = new THREE.TextureLoader(manager);
+const fontsReady = Promise.all(['800 40px Inter', '600 40px Inter', '400 40px Inter', '40px Anton', '700 40px Caveat']
+  .map(f => document.fonts.load(f, 'şğıİçöü'))).catch(() => {});
+const [phoneG, heartG, clockG, npcF, npcTex] = await Promise.all([
+  gltfL.loadAsync('assets/iphone.glb'), gltfL.loadAsync('assets/heart.glb'), gltfL.loadAsync('assets/clock.glb'),
+  fbxL.loadAsync('assets/npc.fbx'), texL.loadAsync('assets/npc.png'),
+]);
+await fontsReady;
+
+/* helpers */
+function softSprite(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, inner); gr.addColorStop(1, outer);
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const dotTex = softSprite();
+function bokeh(n, spread, colors, size) {
+  const g = new THREE.BufferGeometry(); const p = [], c = [], col = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    p.push((hash(i + 1) - .5) * spread.x, (hash(i + 7.7) - .5) * spread.y, -hash(i + 3.3) * spread.z);
+    col.set(colors[i % colors.length]).multiplyScalar(.5 + hash(i + 9.1) * .8); c.push(col.r, col.g, col.b);
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ size, map: dotTex, vertexColors: true, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, sizeAttenuation: true }));
+}
+function buildWords(el, line, extraClass = () => '') {
+  el.innerHTML = '';
+  return line.map((o, i) => { const s = document.createElement('span'); s.className = 'w ' + extraClass(o, i); s.textContent = o.w; el.append(s, ' '); return s; });
+}
+// karaoke state for a word list; returns pop amount of the currently sung word
+function karaoke(spans, line, t) {
+  spans.forEach((s, i) => {
+    const on = t >= line[i].t - 0.03;
+    s.classList.toggle('on', on);
+    const k = on ? clamp((t - line[i].t) / 0.22) : 0;
+    const pop = on ? 1 + 0.2 * Math.sin(Math.PI * k) : 0.92;
+    const y = on ? -10 * Math.sin(Math.PI * k) : 0;
+    s.style.transform = `translateY(${y * H / 1000}px) scale(${pop})`;
+  });
+}
+
+/* ═════════════ SCENE 1 · iPhone + WhatsApp ═════════════ */
+const SCENES = {};
+{
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05060b);
+  scene.environment = envTex; scene.environmentIntensity = 0.55;
+  const camera = new THREE.PerspectiveCamera(30, 9 / 16, 0.05, 100);
+  const phone = phoneG.scene; phone.scale.setScalar(10);
+  const holder = new THREE.Group(); holder.add(phone); scene.add(holder);
+  // centre the phone
+  holder.updateMatrixWorld(true);
+  phone.rotation.y = Math.PI; holder.updateMatrixWorld(true);   // screen faces -Z in the model
+  const ctr = new THREE.Box3().setFromObject(phone).getCenter(new THREE.Vector3()); phone.position.sub(ctr);
+
+  // WhatsApp screen canvas
+  const SW = 720, SH = Math.round(720 * (0.158 / 0.072));
+  const cv = document.createElement('canvas'); cv.width = SW; cv.height = SH; const g = cv.getContext('2d');
+  const screenTex = new THREE.CanvasTexture(cv); screenTex.colorSpace = THREE.SRGBColorSpace; screenTex.anisotropy = 8;
+  screenTex.flipY = false;
+  phone.traverse(o => {
+    if (!o.isMesh) return;
+    const n = o.material.name;
+    if (n === 'OLED') o.material = new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false, side: THREE.DoubleSide });
+    if (n === 'Glass') o.visible = false;
+    if (o.material.transmission) { o.material.transmission = 0; }
+  });
+
+  // wallpaper doodle (static)
+  const wall = document.createElement('canvas'); wall.width = SW; wall.height = SH; { const w = wall.getContext('2d');
+    w.fillStyle = '#0b141a'; w.fillRect(0, 0, SW, SH); w.strokeStyle = 'rgba(255,255,255,.035)'; w.lineWidth = 3;
+    for (let i = 0; i < 140; i++) { const x = hash(i) * SW, y = hash(i + 50) * SH, r = 8 + hash(i + 9) * 18; w.beginPath();
+      if (i % 3 === 0) w.arc(x, y, r, 0, Math.PI * 2); else if (i % 3 === 1) { w.moveTo(x - r, y); w.quadraticCurveTo(x, y - r * 1.4, x + r, y); }
+      else { w.moveTo(x, y + r * .6); w.bezierCurveTo(x - r, y - r * .4, x - r * .2, y - r, x, y - r * .3); w.bezierCurveTo(x + r * .2, y - r, x + r, y - r * .4, x, y + r * .6); }
+      w.stroke(); } }
+
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+  const ticks = (x, y, n, col) => { g.strokeStyle = col; g.lineWidth = 3.2; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (let k = 0; k < n; k++) { const o = k * 9; g.beginPath(); g.moveTo(x + o, y); g.lineTo(x + 6 + o, y + 6); g.lineTo(x + 18 + o, y - 8); g.stroke(); } };
+  const KB = ['qwertyuıopğü', 'asdfghjklşi', 'zxcvbnmöç'];
+  const typed = LINES.l1.map(o => o.w.toLowerCase());
+  const SEND_T = 34.40 - OFFSET;
+  function typingState(t) {
+    // letters typed across each word's first ~70% of its sung length
+    let s = '', key = null;
+    LINES.l1.forEach((o, i) => {
+      const next = i + 1 < LINES.l1.length ? LINES.l1[i + 1].t : SEND_T - 0.1;
+      const span = Math.min(0.55, (next - o.t) * 0.8);
+      const word = LINES.l1[i].w;
+      const k = clamp((t - o.t) / span); const n = Math.floor(k * word.length + 1e-6);
+      if (t >= o.t) { s += (i ? ' ' : '') + word.slice(0, Math.max(1, n)); if (k < 1) key = word[Math.max(0, n - 1)].toLowerCase(); }
+    });
+    return { s, key };
+  }
+  function msgBubble(y, text, time, out, ticksN, tickCol, appear = 1) {
+    g.save();
+    g.font = '500 46px Inter';
+    const tw = g.measureText(text).width; const bw = Math.min(SW * .9, tw + 160), bh = 92;
+    const x = out ? SW - 24 - bw : 24;
+    g.globalAlpha = appear; g.translate(0, (1 - appear) * 40);
+    g.fillStyle = out ? '#005c4b' : '#1f2c34'; rr(x, y, bw, bh, 18); g.fill();
+    // tail
+    g.beginPath(); if (out) { g.moveTo(x + bw - 8, y); g.lineTo(x + bw + 16, y); g.lineTo(x + bw - 4, y + 22); }
+    else { g.moveTo(x + 8, y); g.lineTo(x - 16, y); g.lineTo(x + 4, y + 22); } g.fill();
+    g.fillStyle = '#e9edef'; g.textBaseline = 'middle'; g.fillText(text, x + 22, y + bh / 2 + 1);
+    g.font = '400 22px Inter'; g.fillStyle = 'rgba(233,237,239,.6)';
+    g.fillText(time, x + bw - (out ? 108 : 78), y + bh - 20);
+    if (out) ticks(x + bw - 44, y + bh - 20, ticksN, tickCol);
+    g.restore();
+    return bh;
+  }
+  let lastKey = '';
+  function drawScreen(t) {
+    const st = typingState(t);
+    const sent = t >= SEND_T; const appear = sent ? easeOut((t - SEND_T) / 0.22) : 0;
+    const delivered = t >= SEND_T + 0.45;
+    const blink = Math.floor(t * 2.2) % 2;
+    const key = [st.s, st.key, sent ? Math.round(appear * 20) : -1, delivered, blink].join('|');
+    if (key === lastKey) return; lastKey = key;
+    g.drawImage(wall, 0, 0);
+    // status bar
+    g.fillStyle = '#0b141a'; g.fillRect(0, 0, SW, 92);
+    g.fillStyle = '#fff'; g.font = '600 34px Inter'; g.textBaseline = 'middle'; g.fillText('03:12', 70, 58);
+    for (let i = 0; i < 4; i++) { g.fillRect(SW - 196 + i * 12, 66 - i * 6, 8, 8 + i * 6); }
+    g.strokeStyle = '#fff'; g.lineWidth = 2.5; rr(SW - 132, 46, 58, 26, 8); g.stroke(); g.fillStyle = '#e94b3c'; rr(SW - 128, 50, 12, 18, 4); g.fill();
+    g.fillStyle = '#fff'; g.fillRect(SW - 72, 54, 4, 10);
+    // header
+    g.fillStyle = '#1f2c34'; g.fillRect(0, 92, SW, 128);
+    g.strokeStyle = '#e9edef'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(48, 136); g.lineTo(30, 156); g.lineTo(48, 176); g.stroke();
+    const av = g.createLinearGradient(70, 120, 150, 196); av.addColorStop(0, '#ff5a7a'); av.addColorStop(1, '#7a1d4a');
+    g.fillStyle = av; g.beginPath(); g.arc(112, 156, 40, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff'; g.font = '800 36px Inter'; g.textAlign = 'center'; g.fillText('S', 112, 158); g.textAlign = 'left';
+    g.fillStyle = '#e9edef'; g.font = '600 36px Inter'; g.fillText('Sen', 172, 157);
+    
+    // header icons (video, phone, dots)
+    g.strokeStyle = '#e9edef'; g.lineWidth = 3.5; rr(SW - 226, 140, 40, 30, 6); g.stroke();
+    g.beginPath(); g.moveTo(SW - 186, 150); g.lineTo(SW - 170, 140); g.lineTo(SW - 170, 170); g.lineTo(SW - 186, 160); g.stroke();
+    g.beginPath(); g.arc(SW - 118, 155, 16, Math.PI * .6, Math.PI * 1.4); g.stroke();
+    g.fillStyle = '#e9edef'; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(SW - 42, 140 + i * 14, 3.5, 0, 7); g.fill(); }
+    // chat
+    // only the lyric: typed, then sent
+    const y = 560;
+    if (sent) msgBubble(y, 'Bana yazmasan bile', '03:12', true, delivered ? 2 : 1, '#8696a0', appear);
+    // input bar
+    const iy = SH - 560;
+    g.fillStyle = '#0b141a'; g.fillRect(0, iy - 14, SW, 120);
+    g.fillStyle = '#1f2c34'; rr(16, iy, SW - 136, 88, 44); g.fill();
+    const txt = sent ? '' : st.s;
+    g.font = '500 42px Inter'; g.textBaseline = 'middle';
+    if (txt) { g.fillStyle = '#e9edef'; let w = g.measureText(txt).width; const maxW = SW - 230;
+      g.save(); g.beginPath(); g.rect(80, iy, maxW, 88); g.clip(); const sx = Math.min(0, maxW - w - 6); g.fillText(txt, 82 + sx, iy + 46);
+      if (blink) g.fillRect(84 + sx + w, iy + 24, 3, 44); g.restore(); }
+    else { g.fillStyle = 'rgba(233,237,239,.45)'; g.fillText('Mesaj', 82, iy + 46); if (blink && !sent) { g.fillStyle = '#25d366'; g.fillRect(80, iy + 24, 3, 44); } }
+    g.strokeStyle = 'rgba(233,237,239,.55)'; g.lineWidth = 3; g.beginPath(); g.arc(48, iy + 44, 14, 0, 7); g.stroke();
+    g.fillStyle = '#25d366'; g.beginPath(); g.arc(SW - 60, iy + 44, 44, 0, 7); g.fill();
+    g.fillStyle = '#0b141a';
+    if (txt) { g.beginPath(); g.moveTo(SW - 78, iy + 24); g.lineTo(SW - 36, iy + 44); g.lineTo(SW - 78, iy + 64); g.lineTo(SW - 72, iy + 44); g.closePath(); g.fill(); }
+    else { rr(SW - 70, iy + 20, 20, 34, 10); g.fill(); g.strokeStyle = '#0b141a'; g.lineWidth = 3.5; g.beginPath(); g.arc(SW - 60, iy + 44, 17, 0.2, Math.PI - .2); g.stroke(); g.fillRect(SW - 62, iy + 60, 4, 10); }
+    // keyboard
+    const ky = SH - 440; g.fillStyle = '#1c1c1e'; g.fillRect(0, ky, SW, 440);
+    const kw = (SW - 16) / 12;
+    let popKey = null;
+    KB.forEach((row, r) => {
+      const ox = (SW - row.length * kw) / 2;
+      [...row].forEach((ch, i) => {
+        const x = ox + i * kw + 4, yy = ky + 18 + r * 96, w = kw - 8, h = 80;
+        const hot = st.key === ch && !sent;
+        g.fillStyle = hot ? '#6b6b70' : '#3a3a3c'; rr(x, yy, w, h, 9); g.fill();
+        g.fillStyle = '#fff'; g.font = '400 34px Inter'; g.textAlign = 'center'; g.fillText(ch, x + w / 2, yy + h / 2 + 2); g.textAlign = 'left';
+        if (hot) popKey = [x, yy, w, ch];
+      });
+    });
+    const by = ky + 18 + 3 * 96;
+    g.fillStyle = '#3a3a3c'; rr(16, by, 120, 80, 9); g.fill(); rr(SW - 136, by, 120, 80, 9); g.fill();
+    g.fillStyle = st.key === ' ' ? '#6b6b70' : '#3a3a3c'; rr(152, by, SW - 304, 80, 9); g.fill();
+    g.fillStyle = '#fff'; g.font = '400 28px Inter'; g.textAlign = 'center'; g.fillText('123', 76, by + 42); g.fillText('boşluk', SW / 2, by + 42); g.fillText('⏎', SW - 76, by + 42); g.textAlign = 'left';
+    if (popKey) { const [x, yy, w, ch] = popKey; g.fillStyle = '#6b6b70'; rr(x - 14, yy - 104, w + 28, 112, 16); g.fill();
+      g.fillStyle = '#fff'; g.font = '400 56px Inter'; g.textAlign = 'center'; g.fillText(ch, x + w / 2, yy - 50); g.textAlign = 'left'; }
+    // home indicator
+    g.fillStyle = 'rgba(255,255,255,.85)'; rr(SW / 2 - 110, SH - 30, 220, 9, 5); g.fill();
+    screenTex.needsUpdate = true;
+  }
+
+  // lights + bokeh
+  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(-2, 3, 4); scene.add(key);
+  const rim = new THREE.PointLight(0xff3366, 8, 10); rim.position.set(2, 1, -1.5); scene.add(rim);
+  const rim2 = new THREE.PointLight(0x3366ff, 6, 10); rim2.position.set(-2.2, -1, -1); scene.add(rim2);
+  const bk = bokeh(70, new THREE.Vector3(14, 20, 14), ['#ff3d6e', '#ffb35c', '#4d7bff', '#9b5cff'], 0.9); bk.position.z = -3; scene.add(bk);
+  const screenGlow = new THREE.PointLight(0x7fd4c0, 1.5, 3); screenGlow.position.set(0, 0, 0.6); scene.add(screenGlow);
+
+    SCENES.phone = {
+    scene, camera, bloom: [0.55, 0.6, 0.82],
+    update(t) {
+      drawScreen(t);
+      const k = smooth(0, 1.45, t);
+      // phone floats in from a tilted angle, then straightens as the line starts
+      holder.rotation.set(0.38 * (1 - k) + Math.sin(t * 1.3) * 0.02, -0.55 * (1 - k) + Math.sin(t * 0.9) * 0.025, 0.18 * (1 - k));
+      holder.position.set(0, -0.12 * (1 - k), 0);
+      const push = smooth(0.0, 3.4, t);
+      const sent = clamp((t - SEND_T) / 0.6);
+      const d = 4.6 - 1.05 * push;
+      camera.position.set(0.0, -0.05 - 0.1 * push + 0.12 * easeOut(sent), d);
+      camera.lookAt(0, -0.06 - 0.08 * push + 0.12 * easeOut(sent), 0);
+      bk.rotation.z = t * 0.03;
+      screenGlow.intensity = 1.2 + 0.4 * Math.sin(t * 3);
+    }
+  };
+}
+
+/* ═════════════ SCENE 2 · drone heart ═════════════ */
+{
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x030208);
+  scene.fog = new THREE.Fog(0x030208, 160, 420);
+  const camera = new THREE.PerspectiveCamera(46, 9 / 16, 0.5, 1000);
+  const heart = heartG.scene; const hg = new THREE.Group(); hg.add(heart); scene.add(hg);
+  heart.position.y = 5;     // centre of the heart shape around y≈0
+  let mesh; heart.traverse(o => { if (o.isMesh) mesh = o; });
+  mesh.material.toneMapped = false; mesh.material.color.multiplyScalar(1.0);
+  mesh.frustumCulled = false;
+  const mixer = new THREE.AnimationMixer(heart); mixer.clipAction(heartG.animations[0]).play();
+  // halo glow sprites behind heart
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softSprite('rgba(255,30,70,.55)', 'rgba(255,0,40,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  halo.scale.set(120, 120, 1); halo.position.set(0, -2, -10); hg.add(halo);
+  // stars
+  const stars = bokeh(500, new THREE.Vector3(500, 400, 200), ['#ffffff', '#ffd6e0', '#cfe0ff'], 1.6); stars.position.set(0, 60, -120); scene.add(stars);
+  // skyline (canvas)
+  const sc = document.createElement('canvas'); sc.width = 1024; sc.height = 512; const s = sc.getContext('2d');
+  const sky = s.createLinearGradient(0, 0, 0, 512); sky.addColorStop(0, 'rgba(60,0,25,0)'); sky.addColorStop(1, 'rgba(70,5,30,.0)');
+  let x = 0, i = 0;
+  while (x < 1024) { const w = 30 + hash(i) * 70, h = 90 + hash(i + 3) * 300 * (0.4 + 0.6 * Math.abs(Math.sin(i * .7)));
+    s.fillStyle = '#07030a'; s.fillRect(x, 512 - h, w, h);
+    for (let wy = 512 - h + 10; wy < 500; wy += 14) for (let wx = x + 6; wx < x + w - 6; wx += 11)
+      if (hash(wx * 3.1 + wy * 7.7) > 0.72) { s.fillStyle = hash(wx + wy) > .5 ? 'rgba(255,190,120,.75)' : 'rgba(255,90,120,.55)'; s.fillRect(wx, wy, 5, 7); }
+    if (hash(i + 11) > .7) { s.fillStyle = '#ff2244'; s.fillRect(x + w / 2 - 1, 512 - h - 14, 3, 14); }
+    x += w + 2; i++; }
+  const skyTex = new THREE.CanvasTexture(sc); skyTex.colorSpace = THREE.SRGBColorSpace;
+  const city = new THREE.Mesh(new THREE.PlaneGeometry(420, 210), new THREE.MeshBasicMaterial({ map: skyTex, transparent: true, fog: false }));
+  city.position.set(0, -150, -60); scene.add(city);
+  const glowC = document.createElement('canvas'); glowC.width = 4; glowC.height = 256; { const q = glowC.getContext('2d');
+    const gr = q.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(120,10,40,0)'); gr.addColorStop(1, 'rgba(140,20,50,.9)'); q.fillStyle = gr; q.fillRect(0, 0, 4, 256); }
+  const glowT = new THREE.CanvasTexture(glowC); glowT.colorSpace = THREE.SRGBColorSpace;
+  const horizon = new THREE.Mesh(new THREE.PlaneGeometry(600, 220), new THREE.MeshBasicMaterial({ map: glowT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  horizon.position.set(0, -140, -80); scene.add(horizon);
+
+  const el = document.getElementById('lyrHeart');
+  const spans = buildWords(el, LINES.l2, o => o.w === 'pat' ? 'pat' : '');
+  const pats = LINES.l2.filter(o => o.w === 'pat').map(o => o.t);
+  SCENES.heart = {
+    scene, camera, bloom: [1.05, 0.55, 0.2], els: [el],
+    update(t, lt) {
+      mixer.setTime(20 + lt * 1.4);
+      // heartbeat: each "pat" kicks the heart, plus a soft 2-beat idle pulse
+      let beat = 0; for (const p of pats) if (t >= p) beat = Math.max(beat, Math.exp(-(t - p) * 7));
+      const idle = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2 * 1.1)), 12) * 0.06;
+      const sc = 1 + beat * 0.22 + idle;
+      hg.scale.setScalar(sc);
+      halo.material.opacity = 0.08 + beat * 0.35;
+      camera.position.set(Math.sin(lt * .5) * 6, -22 + lt * 1.5, 150 - lt * 9 - beat * 6);
+      camera.lookAt(0, -22 + lt * 1.5, 0);
+      camera.rotation.z = Math.sin(lt * 0.7) * 0.02 + (hash(Math.floor(t * 40)) - .5) * beat * 0.03;
+      stars.rotation.z = lt * 0.01;
+      el.style.opacity = smooth(0, .15, lt);
+      karaoke(spans, LINES.l2, t);
+      const shake = beat * H * 0.006; el.style.translate = `${(hash(t * 91) - .5) * shake}px ${(hash(t * 37) - .5) * shake}px`;
+      SCENES.heart.kick = beat;
+    }
+  };
+}
+
+/* ═════════════ SCENE 3 · clock ═════════════ */
+{
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x04060d);
+  scene.environment = envTex; scene.environmentIntensity = 0.35;
+  scene.fog = new THREE.FogExp2(0x04060d, 0.018);
+  const camera = new THREE.PerspectiveCamera(36, 9 / 16, 0.1, 200);
+  const clock = clockG.scene;
+  // drop helper geometry from the Blender scene (guide cubes, empties' meshes)
+  const drop = []; clock.traverse(o => { if (/^(Cube|h$|min$|Circle003|Plane)/.test(o.name)) drop.push(o); });
+  drop.forEach(o => o.parent && o.parent.remove(o));
+  clock.traverse(o => {
+    if (!o.isMesh) return; o.castShadow = o.receiveShadow = true;
+    const m = o.material; if (!m) return;
+    if (m.name === 'Glass') { o.material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, roughness: 0.04, clearcoat: 1, envMapIntensity: 2, depthWrite: false }); o.castShadow = false; }
+    if (m.name === 'dial') { m.color.set(0xefe6d2); m.roughness = 0.7; }
+    if (m.name === 'clock metal') { m.color.set(0x1d1f24); m.metalness = 0.9; m.roughness = 0.28; }
+    if (m.name === 'Numbers') { m.color.set(0x15161a); }
+    if (m.name === 'hands plastic') { m.color.set(0x111216); }
+  });
+  const cg = new THREE.Group(); cg.add(clock); scene.add(cg);
+  clock.rotation.x = Math.PI / 2;
+  const named = n => { let r = null; clock.traverse(o => { if (o.name === n) r = o; }); return r; };
+  const hands = { h: named('hour_hand'), m: named('minute_hand'), s: named('second_hand') };
+  const base = {}; for (const k in hands) if (hands[k]) base[k] = hands[k].rotation.clone();
+  // second hand red
+  if (hands.s) hands.s.traverse(o => { if (o.isMesh) o.material = o.material.clone(), o.material.color.set(0xd81d3a), o.material.emissive = new THREE.Color(0x400008); });
+
+  const moon = new THREE.SpotLight(0x8fb4ff, 220, 40, 0.45, 0.6, 1.4); moon.position.set(-6, 7, 9); moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024);
+  scene.add(moon, moon.target);
+  const warm = new THREE.PointLight(0xffa860, 25, 14, 1.6); warm.position.set(4, -3, 5); scene.add(warm);
+  scene.add(new THREE.AmbientLight(0x223355, 0.6));
+  // back wall with blind-shadow stripes
+  const wc = document.createElement('canvas'); wc.width = 512; wc.height = 512; { const q = wc.getContext('2d');
+    q.fillStyle = '#0b0f1c'; q.fillRect(0, 0, 512, 512);
+    q.save(); q.translate(256, 256); q.rotate(-0.35); q.translate(-256, -256);
+    for (let y = 40; y < 470; y += 34) { const gr = q.createLinearGradient(100, 0, 420, 0); gr.addColorStop(0, 'rgba(120,160,255,0)'); gr.addColorStop(.5, 'rgba(140,175,255,.22)'); gr.addColorStop(1, 'rgba(120,160,255,0)'); q.fillStyle = gr; q.fillRect(60, y, 400, 16); }
+    q.restore(); }
+  const wt = new THREE.CanvasTexture(wc); wt.colorSpace = THREE.SRGBColorSpace;
+  const wallM = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ map: wt, roughness: 1, emissive: 0xffffff, emissiveMap: wt, emissiveIntensity: 0.6 }));
+  wallM.position.z = -1.2; wallM.receiveShadow = true; scene.add(wallM);
+  const dust = bokeh(260, new THREE.Vector3(12, 16, 8), ['#9fb8ff', '#ffffff', '#ffd3a0'], 0.05); dust.position.z = 5; scene.add(dust);
+
+  const el = document.getElementById('lyrClock');
+  el.innerHTML = '<div id="cl1"></div><div id="cl2"></div>';
+  const s3 = buildWords(el.querySelector('#cl1'), LINES.l3), s4 = buildWords(el.querySelector('#cl2'), LINES.l4);
+  const l4t = LINES.l4[0].t, spinT = LINES.l4.find(o => o.w === 'dönüyor').t;
+  // time shown: 02:59:40 → ticks toward 03:00, then whirls on "dönüyor"
+  SCENES.clock = {
+    scene, camera, bloom: [0.45, 0.5, 0.8], els: [el],
+    update(t, lt) {
+      let secs = 2 * 3600 + 59 * 60 + 40 + Math.floor(lt * 2.2) * 1.0;     // ticking seconds, ~on the beat
+      const spin = smooth(spinT - 0.1, spinT + 1.6, t);
+      secs += spin * spin * 3600 * 1.3 + Math.max(0, t - spinT) * 600 * spin;
+      const tick = (lt * 2.2) % 1; const snap = 1 - Math.exp(-tick * 30);
+      const sAng = ((Math.floor(lt * 2.2) - 1 + snap) / 60) * Math.PI * 2 + spin * secs * 0.1;
+      const mAng = (secs / 3600) * Math.PI * 2, hAng = (secs / 43200) * Math.PI * 2;
+      const setH = (k, a) => { if (hands[k]) { hands[k].rotation.copy(base[k]); hands[k].rotateY(-a); } };
+      setH('s', sAng); setH('m', mAng); setH('h', hAng);
+      const shake = spin * (1 - smooth(spinT + 1.2, spinT + 2.2, t));
+      cg.rotation.set(Math.sin(lt * .6) * .08, Math.sin(lt * .4) * .18 + shake * Math.sin(t * 60) * 0.015, shake * Math.sin(t * 47) * 0.02);
+      camera.position.set(Math.sin(lt * 0.25) * 1.5, -3.4 + lt * 0.05, 21.5 - lt * 0.7);
+      camera.lookAt(0, -3.0 + lt * 0.05, 0);
+      camera.rotation.z += Math.sin(lt * .5) * .015;
+      dust.rotation.y = lt * .05; dust.position.y = -lt * .12;
+      el.style.opacity = smooth(0, .2, lt);
+      const swap = smooth(l4t - 0.12, l4t + 0.05, t);
+      const c1 = el.querySelector('#cl1'), c2 = el.querySelector('#cl2');
+      c1.style.fontSize = (1 - 0.45 * swap) + 'em'; c1.style.opacity = 1 - 0.55 * swap;
+      c2.style.opacity = swap; c2.style.fontSize = (0.6 + 0.4 * swap) + 'em';
+      karaoke(s3, LINES.l3, t); karaoke(s4, LINES.l4, t);
+      // "dönüyor" spins the whole line a little
+      c2.style.transform = `rotate(${Math.sin(spin * Math.PI) * -3}deg)`;
+    }
+  };
+}
+
+/* ═════════════ SCENE 4 · two NPCs talking ═════════════ */
+{
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x07070c);
+  scene.fog = new THREE.Fog(0x07070c, 6, 16);
+  const camera = new THREE.PerspectiveCamera(34, 9 / 16, 0.1, 100);
+  npcTex.colorSpace = THREE.SRGBColorSpace;
+  // FBX is a static T-pose without a skeleton; a vertex shader swings the arms down from the shoulders
+  // outfits are painted per-region in the shader (regions are picked from the rest-pose position)
+  function mannequin(o) {
+    const m = npcF.clone(true);
+    m.scale.setScalar(0.01);
+    const uniforms = { uArm: { value: new THREE.Vector2(1.25, 1.25) }, uHead: { value: 0 },
+      uSkin: { value: new THREE.Color(o.skin) }, uTop: { value: new THREE.Color(o.top) }, uTop2: { value: new THREE.Color(o.top2) },
+      uPants: { value: new THREE.Color(o.pants) }, uShoe: { value: new THREE.Color(o.shoe) }, uHair: { value: new THREE.Color(o.hair) },
+      uSleeve: { value: o.sleeve }, uHood: { value: o.hood ? 1 : 0 } };
+    m.traverse(c => {
+      if (!c.isMesh) return; c.castShadow = c.receiveShadow = true;
+      const mat = new THREE.MeshStandardMaterial({ map: npcTex, roughness: 0.75, metalness: 0.0 });
+      mat.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, uniforms);
+        sh.vertexShader = 'uniform vec2 uArm; uniform float uHead; varying vec3 vRest;\n' + sh.vertexShader
+          .replace('#include <beginnormal_vertex>', `
+            vec3 P0 = position + vec3(0.0, 89.2, 7.36);
+            vRest = P0;
+            float side = P0.x < 0.0 ? -1.0 : 1.0;
+            float wA = smoothstep(13.0, 27.0, abs(P0.x)) * smoothstep(118.0, 132.0, P0.y);
+            float ang = (side > 0.0 ? -uArm.y : uArm.x) * wA;
+            float wH = smoothstep(150.0, 160.0, P0.y) * (1.0 - smoothstep(12.0, 20.0, abs(P0.x)));
+            float ca = cos(ang), sa = sin(ang); mat2 R = mat2(ca, sa, -sa, ca);
+            float ch = cos(uHead*wH), shh = sin(uHead*wH); mat2 RH = mat2(ch, -shh, shh, ch);
+            vec3 objectNormal = vec3(normal); objectNormal.xy = R * objectNormal.xy; objectNormal.xz = RH * objectNormal.xz;
+            #ifdef USE_TANGENT
+              vec3 objectTangent = vec3(tangent.xyz);
+            #endif`)
+          .replace('#include <begin_vertex>', `
+            vec3 transformed = P0;
+            vec2 piv = vec2(side * 17.0, 146.0);
+            transformed.xy = piv + R * (P0.xy - piv);
+            transformed.xz = RH * transformed.xz;
+            transformed -= vec3(0.0, 89.2, 7.36);`);
+        sh.fragmentShader = 'uniform vec3 uSkin,uTop,uTop2,uPants,uShoe,uHair; uniform float uSleeve,uHood; varying vec3 vRest;\n' + sh.fragmentShader
+          .replace('#include <map_fragment>', `
+            #include <map_fragment>
+            vec3 P = vRest; float ax = abs(P.x);
+            float lines = diffuseColor.r;                       // texture's drawn folds/lines
+            vec3 col = uSkin * mix(0.75, 1.0, lines);
+            float rough = 0.6;
+            float isArm = step(24.0, ax) * step(118.0, P.y);
+            float torso = step(92.0, P.y) * step(P.y, 153.0) * (1.0 - isArm);
+            float sleeve = isArm * step(ax, uSleeve);
+            float top = max(torso, sleeve);
+            float pants = step(9.0, P.y) * step(P.y, 102.0) * (1.0 - isArm);
+            float shoe = step(P.y, 9.5);
+            // hood hanging behind the neck + collar
+            float hood = uHood * step(146.0, P.y) * step(P.y, 162.0) * step(ax, 14.0) * step(P.z, -2.0);
+            float hair = step(171.0, P.y) * step(P.z, 10.5) + step(158.0, P.y) * step(P.z, 0.5) * step(ax, 12.0);
+            float fabric = mix(0.88, 1.0, lines) * (0.96 + 0.04 * sin(P.x * 3.1 + P.y * 2.3));
+            vec3 topC = mix(uTop, uTop2, step(P.y, 99.0) * torso);   // waistband
+            col = mix(col, topC * fabric, top);
+            col = mix(col, uPants * fabric * (0.9 + 0.1 * step(0.5, fract(P.y * 0.5))), pants * (1.0 - top));
+            col = mix(col, uShoe, shoe);
+            col = mix(col, uTop * 0.85, hood);
+            col = mix(col, uHair * mix(0.8, 1.0, lines), clamp(hair, 0.0, 1.0));
+            diffuseColor.rgb = col;`)
+          .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+            roughnessFactor = mix(0.55, 0.95, step(9.5, P.y) * step(P.y, 162.0));`);
+      };
+      c.material = mat;
+    });
+    const grp = new THREE.Group(); grp.add(m); grp.userData.u = uniforms; return grp;
+  }
+  // A: black hoodie + grey jeans · B: red jacket + black trousers
+  const A = mannequin({ skin: 0xd9ab8a, top: 0x1b1c22, top2: 0x2a2c34, pants: 0x55606f, shoe: 0x8c8c8c, hair: 0x1a120d, sleeve: 76, hood: true });
+  const B = mannequin({ skin: 0xc89474, top: 0xa3182c, top2: 0x6d0f1d, pants: 0x141418, shoe: 0x2b1b12, hair: 0x2e1a10, sleeve: 70, hood: false });
+  A.position.set(-0.62, 0, 0); A.rotation.y = 0.95;
+  B.position.set(0.62, 0, -0.05); B.rotation.y = -0.95;
+  scene.add(A, B);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 64), new THREE.MeshStandardMaterial({ color: 0x15151c, roughness: 0.35, metalness: 0.2 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  // street lamp
+  const lamp = new THREE.SpotLight(0xffc98a, 90, 14, 0.62, 0.55, 1.2); lamp.position.set(0, 5.0, 2.4); lamp.target.position.set(0, 0, 0);
+  lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -0.0004; scene.add(lamp, lamp.target);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 5.4, 12), new THREE.MeshStandardMaterial({ color: 0x0c0c10, roughness: .5, metalness: .7 }));
+  pole.position.set(1.9, 2.7, -1.4); scene.add(pole);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.06, 0.06), pole.material); arm.position.set(0.95, 5.35, -0.4); arm.rotation.y = -0.5; scene.add(arm);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 8), new THREE.MeshBasicMaterial({ color: 0xffe2b0 })); bulb.position.set(0.05, 5.2, 0.4); arm.position.z = -0.4; scene.add(bulb);
+  const rimL = new THREE.PointLight(0x5a7bff, 14, 8); rimL.position.set(-2.5, 2.2, -2.2); scene.add(rimL);
+  const rimR = new THREE.PointLight(0xff3f6c, 14, 8); rimR.position.set(2.6, 2, -2.4); scene.add(rimR);
+  scene.add(new THREE.HemisphereLight(0x334466, 0x110808, 0.5));
+  const rain = bokeh(500, new THREE.Vector3(8, 8, 8), ['#8899bb'], 0.03); scene.add(rain);
+  const bgLights = bokeh(40, new THREE.Vector3(30, 6, 4), ['#ff3d6e', '#ffb35c', '#4d7bff'], 1.4); bgLights.position.set(0, 2.5, -10); scene.add(bgLights);
+
+  const bubA = document.getElementById('bubA'), bubB = document.getElementById('bubB');
+  const sA = buildWords(bubA, LINES.l5), sB = buildWords(bubB, LINES.l6, o => o.w === 'titriyor' ? 'hot' : '');
+  const swapT = LINES.l6[0].t - 0.06;   // reverse-shot cut when B starts talking
+  const v = new THREE.Vector3();
+  function place(el, who, cam, side) {
+    who.localToWorld(v.set(0, 2.08, 0)); v.project(cam);
+    const x = (v.x * .5 + .5) * W, y = (-v.y * .5 + .5) * H;
+    const r = el.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    const bw = r.width / (sr.width / W), bh = r.height / (sr.height / H);
+    let left = side === 'l' ? x - bw * 0.25 : x - bw * 0.75; left = clamp(left, W * 0.04, W * 0.96 - bw);
+    el.style.left = left + 'px'; el.style.top = (y - bh - H * 0.03) + 'px';
+  }
+  SCENES.npc = {
+    scene, camera, bloom: [0.4, 0.5, 0.92], els: [bubA, bubB],
+    update(t, lt) {
+      const second = t >= swapT; const st = second ? t - swapT : lt;
+      // talking: speaker gestures, listener idles
+      const talkA = !second, talkB = second;
+      const g = x => Math.sin(x) * 0.5 + 0.5;
+      A.userData.u.uArm.value.set(1.28 - (talkA ? 0.55 * g(t * 6.3) : 0.05), 1.3 - (talkA ? 0.25 * g(t * 4.1 + 1) : 0));
+      B.userData.u.uArm.value.set(1.3 - (talkB ? 0.3 * g(t * 4.7) : 0), 1.25 - (talkB ? 0.7 * g(t * 7.4 + 2) : 0.05));
+      A.userData.u.uHead.value = talkA ? Math.sin(t * 5) * 0.12 : 0.1;
+      B.userData.u.uHead.value = talkB ? Math.sin(t * 5.5) * 0.12 : -0.1;
+      // B trembles on "titriyor"
+      const trem = second ? 1 - smooth(0.3, 1.0, st) * 0.7 : 0;
+      B.position.x = 0.62 + (second ? (hash(t * 77) - .5) * 0.012 * trem : 0);
+      A.position.y = Math.abs(Math.sin(t * 4.2)) * 0.008 * (talkA ? 1 : 0);
+      B.position.y = Math.abs(Math.sin(t * 4.6)) * 0.008 * (talkB ? 1 : 0);
+      if (!second) { // over-the-shoulder-ish two-shot, slow push
+        camera.position.set(0.35 - lt * 0.12, 1.75, 5.4 - lt * 0.5); camera.lookAt(-0.15, 1.25, 0);
+      } else {       // reverse shot on B
+        camera.position.set(-1.3 + st * 0.1, 1.85, 3.6 - st * 0.25); camera.lookAt(0.35, 1.45, 0);
+        camera.rotation.z += (hash(Math.floor(t * 30)) - .5) * 0.012 * trem;
+      }
+      rain.position.y = -((t * 6) % 8) + 4;
+      bubA.style.opacity = second ? 0 : smooth(LINES.l5[0].t - .15, LINES.l5[0].t, t);
+      bubB.style.opacity = second ? smooth(0, .12, st) : 0;
+      const popA = easeOut((t - (LINES.l5[0].t - .15)) / .25), popB = easeOut(st / .22);
+      bubA.style.transform = `scale(${.6 + .4 * popA}) rotate(-2deg)`;
+      const tr = trem * H * 0.004;
+      bubB.style.transform = `translate(${(hash(t * 113) - .5) * tr}px, ${(hash(t * 71) - .5) * tr}px) scale(${.6 + .4 * popB}) rotate(2deg)`;
+      karaoke(sA, LINES.l5, t); karaoke(sB, LINES.l6, t);
+      camera.updateMatrixWorld();
+      if (!second) place(bubA, A, camera, 'l'); else place(bubB, B, camera, 'r');
+    }
+  };
+}
+
+/* ═════════════ SCENE 5 · empty black room + spotlight ═════════════ */
+{
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x000000);
+  const camera = new THREE.PerspectiveCamera(40, 9 / 16, 0.1, 100);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x2c2c31, roughness: 0.95 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  const spot = new THREE.SpotLight(0xfff3e0, 26, 22, 0.25, 0.35, 1.2); spot.position.set(0, 9.5, 0.2); spot.target.position.set(0, 0, 0.4);
+  spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); scene.add(spot, spot.target);
+  // volumetric cone
+  const coneGeo = new THREE.CylinderGeometry(0.12, 2.5, 9.5, 64, 1, true); coneGeo.translate(0, -4.75, 0);
+  const coneMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uI: { value: 1 }, uT: { value: 0 } },
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vY=-position.y/9.5; vec4 mv=modelViewMatrix*vec4(position,1.); vV=normalize(-mv.xyz); vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `uniform float uI,uT; varying vec3 vN; varying vec3 vV; varying float vY;
+      void main(){ float f = pow(abs(dot(vN,vV)), 1.6); float a = f * (1.0 - vY*0.8) * 0.11 * uI; gl_FragColor = vec4(vec3(1.0,.95,.85)*a, 1.0); }`
+  });
+  const cone = new THREE.Mesh(coneGeo, coneMat); cone.position.copy(spot.position); scene.add(cone);
+  const lampHead = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.5, 24), new THREE.MeshStandardMaterial({ color: 0x111111, metalness: .8, roughness: .4 }));
+  lampHead.position.set(0, 9.75, 0.2); scene.add(lampHead);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), new THREE.MeshBasicMaterial({ color: 0xffffff })); lens.rotation.x = Math.PI / 2; lens.position.set(0, 9.49, 0.2); scene.add(lens);
+  const dust = bokeh(200, new THREE.Vector3(2.6, 8, 2.6), ['#ffffff', '#ffeacc'], 0.03); scene.add(dust);
+  // lyrics written on the floor, lit only by the spotlight
+  const lc = document.createElement('canvas'); lc.width = 1024; lc.height = 1024; const q = lc.getContext('2d');
+  const lt_ = new THREE.CanvasTexture(lc); lt_.colorSpace = THREE.SRGBColorSpace; lt_.anisotropy = 8;
+  const textMat = new THREE.MeshStandardMaterial({ map: lt_, transparent: true, roughness: 0.7, depthWrite: false });
+  const textPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), textMat); textPlane.rotation.x = -Math.PI / 2; textPlane.position.set(0, 0.005, 0.35); scene.add(textPlane);
+  let lastK = '';
+  function drawFloorText(t) {
+    const words7 = LINES.l7, words8 = LINES.l8;
+    const st = [...words7, ...words8].map(o => t >= o.t - 0.03 ? Math.round(clamp((t - o.t) / .25) * 10) : -1).join(',');
+    if (st === lastK) return; lastK = st;
+    q.clearRect(0, 0, 1024, 1024); q.textAlign = 'center'; q.textBaseline = 'middle';
+    const drawLine = (line, y, size) => {
+      q.font = `400 ${size}px Anton`;
+      const full = q.measureText(line.map(o => o.w.toLocaleUpperCase('tr')).join('  ')).width;
+      if (full > 860) { size = Math.floor(size * 860 / full); q.font = `400 ${size}px Anton`; }
+      const parts = line.map(o => o.w.toLocaleUpperCase('tr'));
+      const sp = size * 0.28; const widths = parts.map(p => q.measureText(p).width);
+      const total = widths.reduce((a, b) => a + b, 0) + sp * (parts.length - 1); let x = 512 - total / 2;
+      parts.forEach((p, i) => { const on = t >= line[i].t - 0.03; const k = on ? clamp((t - line[i].t) / .25) : 0;
+        q.fillStyle = on ? `rgba(255,255,255,${0.6 + 0.4 * k})` : 'rgba(255,255,255,0.035)';
+        q.fillText(p, x + widths[i] / 2, y); x += widths[i] + sp; });
+    };
+    drawLine(words7, 250, 110);
+    drawLine(words8.slice(0, 1), 420, 190);
+    drawLine(words8.slice(1, 2), 590, 150);
+    drawLine(words8.slice(2), 770, 170);
+    lt_.needsUpdate = true;
+  }
+  SCENES.spot = {
+    scene, camera, bloom: [0.5, 0.5, 0.8],
+    update(t, lt) {
+      drawFloorText(t);
+      // light flickers and dies after "ışığım"
+      const endT = LINES.l8[4].t; let I = smooth(0, .35, lt);
+      if (t > endT + 0.35) { const f = t - endT - 0.35; I *= (hash(Math.floor(t * 22)) > (0.35 + f * 0.9) ? 1 : 0.12) * (1 - smooth(0.6, 1.1, f)); }
+      spot.intensity = 26 * I; coneMat.uniforms.uI.value = I; lens.material.color.setScalar(I);
+      // slow crane down towards the words
+      camera.position.set(Math.sin(lt * .2) * 0.3, 8.6 - lt * 0.42, 6.4 - lt * 0.3);
+      camera.lookAt(0, 0, 0.1 + lt * 0.03);
+      dust.rotation.y = lt * .08; dust.position.y = 4 - (lt * .15) % 1;
+      SCENES.spot.light = I;
+    }
+  };
+}
+
+/* ───────────── frame ───────────── */
+const allEls = [...document.querySelectorAll('.lyr,.bub')];
+let prevId = null;
+function frame(t) {
+  const cut = sceneAt(t); const S = SCENES[cut.id]; const lt = t - cut.t;
+  if (cut.id !== prevId) { allEls.forEach(e => e.style.opacity = 0); prevId = cut.id; }
+  S.update(t, lt);
+  renderPass.scene = S.scene; renderPass.camera = S.camera;
+  [bloom.strength, bloom.radius, bloom.threshold] = S.bloom;
+  if (cut.id === 'heart') bloom.strength = S.bloom[0] + (S.kick || 0) * 1.2;
+  // cut transition: glitch + flash + punch-in
+  const since = lt; const k = cut.t > 0 ? Math.exp(-since * 9) : 0;
+  fx.uniforms.uShift.value = 0.035 * k;
+  fx.uniforms.uFlash.value = (cut.id === 'spot' ? 0 : 0.55) * Math.exp(-since * 18) * (cut.t > 0 ? 1 : 0);
+  S.camera.fov = S.camera.userData.fov0 ??= S.camera.fov; S.camera.fov = S.camera.userData.fov0 * (1 - 0.08 * k); S.camera.updateProjectionMatrix();
+  fx.uniforms.uTime.value = t;
+  fx.uniforms.uFade.value = smooth(0, 0.7, t) * (1 - smooth(DUR - 0.6, DUR, t));
+  composer.render();
+}
+
+/* ───────────── playback ───────────── */
+layout(); addEventListener('resize', layout);
+const audio = new Audio('assets/chorus.m4a'); audio.preload = 'auto';
+const ui = document.getElementById('ui'), btn = document.getElementById('play'), bar = document.getElementById('bar');
+// compile everything once so the first cut doesn't stutter
+for (const c of CUTS) frame(c.t + 0.01);
+frame(0);
+if (REC) {
+  window.renderAt = t => { frame(t); return true; }; window.SC = SCENES;
+  document.title = 'ready';
+} else {
+  btn.disabled = false; status.textContent = 'nakarat · 0:33 – 0:48';
+  let playing = false;
+  const go = () => { if (audio.ended || audio.currentTime >= DUR - 0.05) audio.currentTime = 0; audio.play(); playing = true; ui.classList.add('hide'); };
+  const stop = () => { audio.pause(); playing = false; ui.classList.remove('hide'); status.textContent = 'duraklatıldı'; };
+  btn.onclick = go;
+  addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); playing ? stop() : go(); }
+    if (e.code === 'KeyR') { audio.currentTime = 0; go(); }
+  });
+  audio.onended = () => { playing = false; ui.classList.remove('hide'); status.textContent = 'tekrar izle'; };
+  stage.addEventListener('click', e => { if (playing && e.target.closest('#stage') && !e.target.closest('#ui')) stop(); });
+  const loop = () => { const t = Math.min(audio.currentTime, DUR - 0.001); frame(t); bar.style.width = (t / DUR * 100) + '%'; requestAnimationFrame(loop); };
+  loop();
+}
+</script>
+</body>
+</html>
