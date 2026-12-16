@@ -179,3 +179,55 @@ Your car left the old logging road last night. You wake at dawn in Blackwood For
 - **Settings:** graphics quality (low / medium / high), difficulty (Easy / Normal / Nightmare), mouse sensitivity, volume, invert Y.
 
 `forest/assets/` holds the converted models. The forest is converted from OBJ to meshopt GLB. The bear GLB keeps its 8 animations, with textures shrunk to WebP. The chameleon was a 600k-vertex FBX with no rig: it's converted to GLB, simplified to about 80k vertices and animated in a shader (crawl, tail and tongue).
+
+---
+
+# VEILFALL: Requiem of the Red Moon (`veilfall/`)
+
+An open-world horror fantasy in one `veilfall/index.html` (three.js, no build step). Serve the **repo root** (the game also loads models from `assets/` and `forest/assets/`) and open http://localhost:8000/veilfall/.
+
+## The story
+
+Thirty days ago the moon over the Kingdom of Vael turned red and never set, and the dead stood up. Your ship broke on the rocks of Blackmere; you are the only one the lake gave back. You carry the mark of the Wardens.
+
+Elder Osric of Gullhaven tells you Saint Veyra bound the Red Moon with three seals (the Bell, the Oath and the Tears) and that they are failing. Mend them: ring the bell of Saint Veyra's cathedral, take Knight-Commander Varn's Oathblade to the Nine Sisters, and lay the Drowned Mother to rest in the Bone Marsh. Each time you do, the moon looks a little bigger... The story has 24 main steps, a twist, a final boss in the Ashen Keep and two endings.
+
+**Side quests:** The Fisherman's Ring, The Gloam Light, The Hunter's Trophy (the Hollow Stag), The Miller's Daughter, Bounty: The Gravecaller, Copperdeep, the Wishing Well, light all nine Wardstones, and 14 lore pages.
+
+## The world
+
+- A 2.4 x 2.4 km map with 27 named places: the fishing village of Gullhaven, Blackmere lake, the Whispering Woods, Gallows Crossing, the Crow's Rest inn, ruined Thornwick and its graveyard, the Old Mill, the Crimson Fields battlefield and Varn's camp, the Nine Sisters stone circle, the Bone Marsh and the Shrine of the Drowned, Saint Veyra's cathedral, the Pale Abbey, the Gloam Lighthouse, Copperdeep Mine, Frostfang Peaks, the Ashen Keep, watchtowers, ponds, ruins and roads with cairn lights.
+- Day/night cycle. Night brings the Red Hours and more of the dead. Each seal you "mend" makes nights longer and the moon larger.
+- **Dread** builds in the dark and near horrors: whispers, shadow figures at the edge of your vision, screen distortion, jump scares. Fire, Wardstones and Saint's Candles calm it.
+- Scripted scares: the hanged turning to face you, the inn that laughs, the scarecrow, the stranger in the road, faces in Thornwick's windows, the cathedral candles, the well that talks back, chests that bite.
+- Enemies: hollowed villagers, drowned, Hollow Knights, wraiths, the Grin, Crawlers, the Lurker (it only moves while you aren't looking), and bosses: the Hollow Stag, the Gravecaller, Knight-Commander Varn, the Drowned Mother and the Crimson King.
+- Souls-style Wardstones: light them to heal, save and fast travel; when you die you drop your crowns where you fell.
+- Old Frost's shop, loot chests, a world map with fog of war, compass markers, a journal with a bestiary, and autosave.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| WASD / mouse | move / look |
+| Shift | sprint |
+| Space | jump |
+| C / Ctrl | dodge roll |
+| Left click | machete (hold for a heavy blow) |
+| Right click | block (just before a hit lands: parry, then riposte) |
+| E | talk / interact |
+| F | torch on/off |
+| R | load a fresh sunstone into the torch |
+| Q | drink a Crimson Tonic |
+| X | burn a Saint's Candle |
+| M | map (fast travel from a lit Wardstone) |
+| J | journal |
+| T | change the tracked quest |
+| Esc | pause |
+
+## Assets
+
+- `veilfall/assets/`: the supplied village house, fishing house, villager and knight (converted from USDZ to glTF with Pixar's USD library), Mr. Frost (FBX to GLB, keeps his Shop_Idle and Crouch animations), the gloved hands (fingers bent into a grip in code), the machete, the stylized ferns, flowers and mushrooms, the realistic grass card and ground texture, the trees from "Low Poly Tree Scene Free", and the plants, rocks and water look from "Realistic Water and Plants". Everything is meshopt-compressed with WebP textures.
+- Shared with the other games: `forest/assets/forest.glb` (spruces, pines, bushes, ferns), `bear.glb`, `chameleon.glb`, and `assets/flashlight.glb`, `chest.glb`, `monster.glb`.
+- Sound effects are generated live with Web Audio.
+
+**Credits:** "Low Poly Tree Scene Free" by Nicholas-3D, CC-BY-4.0 (https://sketchfab.com/3d-models/low-poly-tree-scene-free-89daa5e21f0d4f08a59dba0d566e88bd). "Realistic Water and Plants" by Negitropic, Sketchfab Standard license. Theme music: the first 8 minutes of "The Dark Trilogy" by Adrian von Ziegler.
