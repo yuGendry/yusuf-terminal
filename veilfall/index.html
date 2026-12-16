@@ -543,6 +543,14 @@ function makeTextures() {
   TEX.bark = canvasTex(128, (g, s) => { const id = g.getImageData(0, 0, s, s); const d = id.data; for (let i = 0; i < s * s; i++) { const x = i % s, y = (i / s) | 0; const n = fbm(x * 0.12, y * 0.015, 3) * 50; d[i * 4] = 45 + n; d[i * 4 + 1] = 38 + n; d[i * 4 + 2] = 32 + n; d[i * 4 + 3] = 255; } g.putImageData(id, 0, 0); });
 }
 makeTextures();
+function normalFromTex(t, strength = 2) { // height (luminance) -> tangent-space normal map
+  const src = t.image; const w = src.width, h = src.height; const d = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const L = (x, y) => { x = (x + w) % w; y = (y + h) % h; const k = (y * w + x) * 4; return (d[k] * 0.3 + d[k + 1] * 0.59 + d[k + 2] * 0.11) / 255; };
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); const out = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = (L(x + 1, y) - L(x - 1, y)) * strength, dy = (L(x, y + 1) - L(x, y - 1)) * strength; const n = new THREE.Vector3(-dx, dy, 1).normalize(); const k = (y * w + x) * 4; out.data[k] = (n.x * 0.5 + 0.5) * 255; out.data[k + 1] = (n.y * 0.5 + 0.5) * 255; out.data[k + 2] = (n.z * 0.5 + 0.5) * 255; out.data[k + 3] = 255; }
+  g.putImageData(out, 0, 0); const nt = new THREE.CanvasTexture(c); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.colorSpace = THREE.NoColorSpace; nt.anisotropy = 4; return nt;
+}
+for (const k of ['stone', 'darkstone', 'wood', 'plaster', 'roof', 'bark', 'metal']) TEX[k + 'N'] = normalFromTex(TEX[k], k === 'plaster' ? 1.5 : 3);
 const MAT = {
   stone: new THREE.MeshStandardMaterial({ map: TEX.stone, roughness: 0.95 }),
   darkstone: new THREE.MeshStandardMaterial({ map: TEX.darkstone, roughness: 0.95 }),
@@ -561,6 +569,7 @@ const MAT = {
   candle: new THREE.MeshStandardMaterial({ color: 0xd8cfb0, roughness: 0.7 }),
   gold: new THREE.MeshStandardMaterial({ color: 0xc9a35a, metalness: 0.9, roughness: 0.35 }),
 };
+for (const [m, n] of [['stone', 'stoneN'], ['darkstone', 'darkstoneN'], ['wood', 'woodN'], ['plaster', 'plasterN'], ['roof', 'roofN'], ['metal', 'metalN']]) { MAT[m].normalMap = TEX[n]; MAT[m].normalScale = new THREE.Vector2(1.2, 1.2); }
 
 // =====================================================================
 //  TERRAIN
@@ -597,14 +606,15 @@ function buildTerrain() {
   const idx = new Uint32Array(TN * TN * 6); let p = 0;
   for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = c; idx[p++] = d; idx[p++] = b; }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
+  { const uv = new Float32Array(W * W * 2); for (let k = 0; k < W * W; k++) { uv[k * 2] = pos[k * 3] / 3.2; uv[k * 2 + 1] = pos[k * 3 + 2] / 3.2; } geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), HALF * 1.6);
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0, normalMap: MODELS.rockNrm || null, normalScale: new THREE.Vector2(0.35, 0.35) });
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uSplat = { value: splatTex }; sh.uniforms.uTime = UT; sh.uniforms.uGrassT = { value: MODELS.groundTex }; sh.uniforms.uLeafT = { value: MODELS.leafTex };
+    sh.uniforms.uSplat = { value: splatTex }; sh.uniforms.uTime = UT; sh.uniforms.uGrassT = { value: MODELS.groundTex }; sh.uniforms.uLeafT = { value: MODELS.leafTex }; sh.uniforms.uRockT = { value: MODELS.rockTex || TEX.stone }; sh.uniforms.uSoilT = { value: MODELS.soilTex || MODELS.leafTex };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz; vWN=normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWP; varying vec3 vWN; uniform sampler2D uSplat,uGrassT,uLeafT; uniform float uTime;
+      varying vec3 vWP; varying vec3 vWN; uniform sampler2D uSplat,uGrassT,uLeafT,uRockT,uSoilT; uniform float uTime;
       float th(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(th(i),th(i+vec2(1,0)),f.x),mix(th(i+vec2(0,1)),th(i+vec2(1,1)),f.x),f.y);}
       float tf(vec2 p){return tn(p)*.5+tn(p*2.1)*.25+tn(p*4.3)*.125+tn(p*8.7)*.0625;}`)
@@ -624,7 +634,9 @@ function buildTerrain() {
       float rd=smoothstep(.25,.75,sp.r+ (n2-.5)*.4);
       vec3 col=mix(grass,dirt,rd);
       float slope=1.-normalize(vWN).y;
-      vec3 rock=mix(vec3(.16,.155,.15),vec3(.30,.29,.28),tf(vec2(vWP.x+vWP.z,vWP.y)*.15))*(0.8+0.3*n3);
+      vec3 nW=abs(normalize(vWN));
+      vec3 rX=texture2D(uRockT,vWP.zy*.09).rgb, rZ=texture2D(uRockT,vWP.xy*.09).rgb, rY=texture2D(uRockT,vWP.xz*.09).rgb;
+      vec3 rock=(rX*nW.x+rZ*nW.z+rY*nW.y)/(nW.x+nW.y+nW.z)*vec3(.85,.83,.8)*(0.85+0.3*n1);
       col=mix(col,rock,smoothstep(.28,.48,slope+(n1-.5)*.2));
       float shore=smoothstep(2.2,0.3,vWP.y);
       col=mix(col,vec3(.09,.08,.06),shore*(1.-sp.b*.5));
@@ -855,7 +867,7 @@ function buildVegetation() {
   const Q = SET.quality; const Rt = [230, 320, 420][Q];
   // procedural dead trees + rocks
   const dead = { geos: [{ geo: deadTreeGeo(), mat: windify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.06, 'dead') }], h: 12, r: 0.35 };
-  const rockMat = new THREE.MeshStandardMaterial({ map: TEX.stone, color: 0x8a8580, roughness: 0.95 }); rockMat.map.repeat.set(1, 1);
+  const rockMat = new THREE.MeshStandardMaterial({ map: MODELS.rockTex || TEX.stone, normalMap: MODELS.rockNrm || TEX.stoneN, color: 0xb0aaa4, roughness: 0.92 }); rockMat.normalScale.set(1.4, 1.4);
   const rock = { geos: [{ geo: rockGeo(), mat: rockMat }], h: 1, r: 1 };
   addVegType('dead', dead, [600, 1000, 1500][Q], Rt, true); addVegType('rock', rock, [500, 800, 1200][Q], Rt * 0.8, true);
   PROTO.conifer.forEach((p, i) => addVegType('c' + i, p, [500, 800, 1100][Q], Rt, true));
@@ -1154,7 +1166,10 @@ function placeHouse(model, B, lx, lz, ry, s, tag, tint) {
   if (tint) o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.multiply(tint); } });
   o.traverse(m => { if (m.isMesh) { m.castShadow = SET.quality > 1; m.receiveShadow = true; } });
   const [wx, wz] = B.w(lx, lz);
-  addBox(wx, wz, bb.x * s * 0.46, bb.z * s * 0.44, B.rot + ry, B.y, B.y + bb.y * s, tag);
+  let gmin = groundH(wx, wz); const ca = Math.cos(B.rot + ry), sa = Math.sin(B.rot + ry);
+  for (const fx of [-0.5, 0, 0.5]) for (const fz of [-0.5, 0, 0.5]) { const ox = fx * bb.x * s, oz = fz * bb.z * s; gmin = Math.min(gmin, groundH(wx + ox * ca + oz * sa, wz - ox * sa + oz * ca)); }
+  if (B.y - gmin < 6) holder.position.y = gmin - B.y - 0.1; // never hang above the ground (stilted huts keep their height)
+  addBox(wx, wz, bb.x * s * 0.46, bb.z * s * 0.44, B.rot + ry, gmin, gmin + bb.y * s, tag);
   return { holder, x: wx, z: wz, rot: B.rot + ry };
 }
 
@@ -1505,7 +1520,9 @@ async function loadModels(onProg) {
     let mgeo = null; mobj.traverse(o => { if (o.isMesh && !mgeo) mgeo = o.geometry; }); MODELS.machete = mgeo;
     MODELS.macheteMat = new THREE.MeshStandardMaterial({ map: mc, roughnessMap: mr, metalnessMap: mm, aoMap: ma, metalness: 0.7, roughness: 0.95, emissive: 0x000000, envMapIntensity: 0.35 });
     { const pm = new THREE.PMREMGenerator(renderer); const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js'); MODELS.env = pm.fromScene(new RoomEnvironment(), 0.04).texture; MODELS.macheteMat.envMap = MODELS.env; }
-    gc.wrapS = gc.wrapT = THREE.ClampToEdgeWrapping; MODELS.grassCard = gc; MODELS.groundTex = gg; MODELS.leafTex = lg; onProg(1); }
+    gc.wrapS = gc.wrapT = THREE.ClampToEdgeWrapping; MODELS.grassCard = gc; MODELS.groundTex = gg; MODELS.leafTex = lg; onProg(1);
+    res[keys.indexOf('pond')].scene.traverse(o => { if (!o.isMesh) return; const n = o.material.name || ''; if (/rock/i.test(n) && !MODELS.rockTex) { MODELS.rockTex = o.material.map; MODELS.rockNrm = o.material.normalMap; } if (/ground/i.test(n) && !MODELS.soilTex) { MODELS.soilTex = o.material.map; MODELS.soilNrm = o.material.normalMap; } });
+    for (const t of [MODELS.rockTex, MODELS.rockNrm, MODELS.soilTex, MODELS.soilNrm]) if (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; } }
   keys.forEach((k, i) => MODELS[k + 'G'] = res[i]);
   const center = (obj) => { const bb = new THREE.Box3().setFromObject(obj); const c = bb.getCenter(new THREE.Vector3()); const g = new THREE.Group(); obj.position.sub(new THREE.Vector3(c.x, bb.min.y, c.z)); g.add(obj); g.userData.bbox = bb.getSize(new THREE.Vector3()); return g; };
   MODELS.fish = center(MODELS.fishG.scene);
@@ -2028,7 +2045,7 @@ const FX = {
   blood(x, y, z, col = 0x5a0008, n = 14) { for (let i = 0; i < n; i++) { const p = this.pool[this.pi++ % this.pool.length]; p.m.visible = true; p.m.material.color.setHex(col); p.m.position.set(x, y, z); p.v.set(rnd(-2.5, 2.5), rnd(0.5, 4), rnd(-2.5, 2.5)); p.life = rnd(0.5, 1.1); p.g = 1; } },
   sparks(x, y, z) { for (let i = 0; i < 10; i++) { const p = this.pool[this.pi++ % this.pool.length]; p.m.visible = true; p.m.material.color.setHex(0xffc060); p.m.position.set(x, y, z); p.v.set(rnd(-4, 4), rnd(1, 5), rnd(-4, 4)); p.life = rnd(0.2, 0.5); p.g = 1; } },
   splash(x, z) { const y = Math.max(groundH(x, z), 0); for (let i = 0; i < 24; i++) { const p = this.pool[this.pi++ % this.pool.length]; p.m.visible = true; p.m.material.color.setHex(0x30403a); p.m.position.set(x + rnd(-1, 1), y, z + rnd(-1, 1)); p.v.set(rnd(-3, 3), rnd(3, 8), rnd(-3, 3)); p.life = rnd(0.6, 1.2); p.g = 1; } },
-  embers(x, y, z) { const p = this.pool[this.pi++ % this.pool.length]; p.m.visible = true; p.m.material.color.setHex(0xff6020); p.m.position.set(x + rnd(-0.3, 0.3), y, z + rnd(-0.3, 0.3)); p.v.set(rnd(-0.3, 0.3), rnd(1, 2.5), rnd(-0.3, 0.3)); p.life = rnd(0.8, 1.6); p.g = -0.1; },
+  embers(x, y, z) { const p = this.pool[this.pi++ % this.pool.length]; p.m.visible = true; p.m.material.color.setHex(0xffa040); p.m.position.set(x + rnd(-0.3, 0.3), y, z + rnd(-0.3, 0.3)); p.v.set(rnd(-0.3, 0.3), rnd(1, 2.5), rnd(-0.3, 0.3)); p.life = rnd(0.8, 1.6); p.g = -0.1; },
   update(dt) {
     for (const p of this.pool) { if (!p.m.visible) continue; p.life -= dt; if (p.life <= 0) { p.m.visible = false; continue; } p.v.y -= 12 * dt * p.g; p.m.position.addScaledVector(p.v, dt); const s = Math.min(1, p.life * 2); p.m.scale.setScalar(s); }
     this.shake = Math.max(0, this.shake - dt * 2.5);
@@ -2118,6 +2135,7 @@ function buildViewModel() {
   aim(lArm, flH, new THREE.Vector3(0, 1, 0), new THREE.Vector3(0.08, 0.04, -1), lMesh, new THREE.Vector3(-0.3, -0.85, 0.45));
   // light: a warm spot from the lens plus a soft glow around you
   const spot = new THREE.SpotLight(0xffe6c0, 0, 60, 0.42, 0.55, 1.4); spot.position.set(0, 0.27, 0); fl.add(spot);
+  if (SET.quality > 0) { spot.castShadow = true; spot.shadow.mapSize.set(SET.quality > 1 ? 2048 : 1024, SET.quality > 1 ? 2048 : 1024); spot.shadow.camera.near = 0.4; spot.shadow.camera.far = 45; spot.shadow.bias = -0.0004; spot.shadow.normalBias = 0.02; }
   const tgt = new THREE.Object3D(); tgt.position.set(0, 8, 0); fl.add(tgt); spot.target = tgt; VM.spot = spot;
   const glow = new THREE.PointLight(0xffd8a8, 0, 10, 1.6); glow.position.set(0, 1.8, 0); fl.add(glow); VM.light = glow;
   // volumetric beam in the fog
@@ -2325,11 +2343,55 @@ function updateWorld(dt) {
 // light pool: nearest fires get real lights
 const LPOOL = [];
 function initLightPool() { const n = [4, 6, 9][SET.quality]; for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xff8a3a, 0, 14, 1.6); scene.add(l); LPOOL.push(l); } }
+// =====================================================================
+//  ATMOSPHERE: drifting ash by day, embers and fireflies at night, low mist
+// =====================================================================
+const ATMO = {};
+function buildAtmosphere() {
+  const N = [1500, 3000, 5000][SET.quality], R = 40;
+  const pos = new Float32Array(N * 3), rnd4 = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() * 2 - 1) * R; pos[i * 3 + 1] = Math.random() * 18; pos[i * 3 + 2] = (Math.random() * 2 - 1) * R; rnd4[i * 4] = Math.random(); rnd4[i * 4 + 1] = Math.random(); rnd4[i * 4 + 2] = Math.random(); rnd4[i * 4 + 3] = Math.random(); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aR', new THREE.BufferAttribute(rnd4, 4));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    uniforms: { uTime: UT, uCam: { value: new THREE.Vector3() }, uNight: { value: 0 }, uWoods: { value: 0 }, uPR: { value: renderer.getPixelRatio() } },
+    vertexShader: `attribute vec4 aR; uniform float uTime,uNight,uWoods,uPR; uniform vec3 uCam; varying vec3 vC; varying float vA;
+      void main(){ float R=${R.toFixed(1)}; vec3 p=position;
+        float fall=mix(-0.35,0.6,uNight); // ash falls by day, embers rise at night
+        p.y=mod(p.y+uTime*fall*(0.4+aR.x)+aR.y*18.,18.);
+        p.x+=sin(uTime*(0.3+aR.z*0.4)+aR.w*20.)*1.5+uTime*0.6; p.z+=cos(uTime*(0.25+aR.x*0.3)+aR.y*20.)*1.5+uTime*0.25;
+        vec3 w=vec3(uCam.x+mod(p.x-uCam.x+R,2.*R)-R, uCam.y-4.+p.y, uCam.z+mod(p.z-uCam.z+R,2.*R)-R);
+        vec4 mv=viewMatrix*vec4(w,1.); gl_Position=projectionMatrix*mv;
+        float fly=step(0.85,aR.w)*uWoods*uNight; // some are fireflies in the woods
+        float blink=fly>0.?pow(max(sin(uTime*(1.5+aR.x*2.)+aR.y*40.),0.),6.):1.;
+        vC=mix(mix(vec3(.55,.52,.5),vec3(1.,.35,.12),uNight),vec3(.75,1.,.35),fly);
+        float d=length(w-uCam); vA=(fly>0.?blink*1.4:mix(.28,.6,uNight))*smoothstep(R,R*.5,d)*smoothstep(0.,2.,d);
+        gl_PointSize=uPR*(fly>0.?5.:mix(2.2,2.8,uNight))*(1.+aR.z)*12./max(-mv.z,1.); }`,
+    fragmentShader: `varying vec3 vC; varying float vA; void main(){ vec2 c=gl_PointCoord-.5; float a=smoothstep(.5,.1,length(c)); gl_FragColor=vec4(vC*a*vA,1.); }` });
+  ATMO.pts = new THREE.Points(g, m); ATMO.pts.frustumCulled = false; scene.add(ATMO.pts);
+  // mist: soft billboards that hug the ground around you
+  const mt = canvasTex(128, (g2, s2) => { const id = g2.createImageData(s2, s2); for (let y = 0; y < s2; y++) for (let x = 0; x < s2; x++) { const dx = x / s2 - 0.5, dy = y / s2 - 0.5; const r = Math.sqrt(dx * dx + dy * dy) * 2; const n = fbm(x * 0.06, y * 0.06, 4) * 0.5 + 0.5; const a = Math.max(0, 1 - r) ** 1.6 * n; const k = (y * s2 + x) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = a * 255; } g2.putImageData(id, 0, 0); });
+  mt.wrapS = mt.wrapT = THREE.ClampToEdgeWrapping; mt.colorSpace = THREE.SRGBColorSpace;
+  ATMO.mist = []; const MN = [24, 40, 60][SET.quality];
+  for (let i = 0; i < MN; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, color: 0xa8a8a8, transparent: true, depthWrite: false, opacity: 0, fog: true })); sp.scale.set(rnd(14, 24), rnd(4, 7), 1); sp.material.rotation = rnd(0, 6.28); scene.add(sp); ATMO.mist.push({ sp, a: rnd(0, 6.28), r: rnd(8, 55), ph: rnd(0, 6), op: 0 }); }
+}
+function updateAtmosphere(dt, t) {
+  const u = ATMO.pts.material.uniforms; u.uCam.value.copy(camera.position); u.uNight.value = WORLDSTATE.night;
+  const woods = PL.region === 'The Whispering Woods' || PL.region === 'The Bone Marsh' ? 1 : 0; u.uWoods.value = lerp(u.uWoods.value, woods, dt);
+  const marsh = PL.region === 'The Bone Marsh'; const want = (marsh ? 0.32 : woods ? 0.2 : 0.06) * (0.6 + WORLDSTATE.night * 0.6) + (PL.pos.y < 3 ? 0.06 : 0);
+  const night = WORLDSTATE.night;
+  for (const m of ATMO.mist) {
+    m.a += dt * 0.01; const x = PL.pos.x + Math.cos(m.a + m.ph) * m.r, z = PL.pos.z + Math.sin(m.a + m.ph) * m.r;
+    m.sp.position.set(x, Math.max(groundH(x, z), 0) + m.sp.scale.y * 0.28, z);
+    const d = Math.hypot(x - PL.pos.x, z - PL.pos.z); m.op = lerp(m.op, want * smooth(4, 14, d), dt * 0.5);
+    m.sp.material.opacity = m.op; m.sp.material.color.setRGB(lerp(0.66, 0.3, night), lerp(0.66, 0.16, night), lerp(0.64, 0.16, night));
+  }
+}
 function updateLights(t) {
   const px = PL.pos.x, pz = PL.pos.z; const cand = [];
   for (const f of FIRES) { if (!f.on || f.int <= 0) continue; const d = Math.hypot(f.x - px, f.z - pz); if (d < 80) cand.push([d, f]); }
   cand.sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < LPOOL.length; i++) { const L = LPOOL[i]; const c = cand[i]; if (!c) { L.intensity = 0; continue; } const f = c[1]; L.position.set(f.x, f.y, f.z); L.color.copy(f.col); L.distance = f.range; L.intensity = f.int * 9 * (0.85 + Math.sin(t * 9 + f.x) * 0.08 + Math.sin(t * 23 + f.z) * 0.06) * smooth(80, 50, c[0]); }
+  for (let i = 0; i < Math.min(4, cand.length); i++) { const f = cand[i][1]; if (f.flame.size > 0.5 && cand[i][0] < 40 && Math.random() < 0.25) FX.embers(f.x, f.y, f.z); }
   for (const fl of FLAMES) { if (!fl.sp.visible) continue; const s = fl.size * (0.9 + Math.sin(t * 12 + fl.ph) * 0.1); fl.sp.scale.set(s * 0.9, s * 1.4 * (0.92 + Math.sin(t * 17 + fl.ph) * 0.08), 1); }
 }
 
@@ -2337,7 +2399,8 @@ function updateLights(t) {
 //  INPUT
 // =====================================================================
 let locked = false;
-function lockPointer() { if (UI.panelOpen()) return; canvas.requestPointerLock?.(); }
+function lockPointer() { if (UI.panelOpen() || UI.ending) return; try { const r = canvas.requestPointerLock?.(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
+document.addEventListener('click', e => { if (GAME.running && !locked && !UI.panelOpen() && !UI.dialog && !PL.dead && !UI.ending && !e.target.closest('button')) lockPointer(); });
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; if (!locked && GAME.running && !UI.panelOpen() && !UI.dialog && !PL.dead && !UI.ending) UI.openPause(); $('clickToPlay').classList.toggle('hidden', locked || !GAME.running || UI.panelOpen() || !!UI.dialog || PL.dead || UI.ending); });
 $('clickToPlay').onclick = () => lockPointer();
 document.addEventListener('mousemove', e => {
@@ -2632,7 +2695,7 @@ const npcPos = id => () => { const n = NPCS.find(n => n.id === id); return n ? [
 const poi = id => () => { const p = POI.find(p => p.id === id); return [p.x, p.z]; };
 const QUESTS = {
   main: { name: 'Requiem of the Red Moon', main: true, stages: [
-    ['Find shelter. Follow the shore north-east to the lights of Gullhaven.', poi('gull')],
+    ['Take your torch from the wreck, then follow the shore to the lights of Gullhaven.', poi('gull')],
     ['Speak with Elder Osric in Gullhaven.', npcPos('osric')],
     ['Find Captain Brannoc of the Watch.', npcPos('brannoc')],
     ['Put down the Hollowed at the east gate.', () => [POI[0].x + 92, POI[0].z - 6], () => `${GAME.flags.gateKills || 0}/3`],
@@ -2769,6 +2832,7 @@ function talkTo(n) {
       if (s >= M.THORN && QS.stage('mine') < 0) { L.push(D(n.name, 'One more. Copperdeep, east past the Fields. The miners went quiet a month ago. The foreman kept a ledger. Bring it to me and I\'ll know what happened.')); return end(() => QS.start('mine')); }
       L.push(D(n.name, pick(['Hold the line, Warden.', 'Parry, then strike. The dead are slow to recover.', 'If you fall, the Wardstone will call you back. Don\'t ask me how. I don\'t want to know.']))); return end();
     case 'frost':
+      if (s === M.FROST && PL.hasLantern) { L.push(D(n.name, 'Ahh. A customer. And a Warden, no less. Come in, come in out of the red.'), D(n.name, 'Old Frost, at your service. Torches, sunstones, tonics. I keep a little of everything.'), D(n.name, 'I see you kept your torch out of the lake. Good. Here, stones to feed it, and tonics for the road. The dark out there is hungry, and it likes the taste of fear.'), D(n.name, 'And a little advice. The blue stones, the Wardstones, remember those who light them. Light one, and if you fall it will bring you back. There\'s one by the square.')); return end(() => { PL.tonics += 2; PL.oilFlasks += 2; UI.note('You receive 2 Crimson Tonics and 2 sunstones.', 'gold'); QS.set('main', M.WARD); }); }
       if (s === M.FROST) { L.push(D(n.name, 'Ahh. A customer. And a Warden, no less. Come in, come in out of the red.'), D(n.name, 'Old Frost, at your service. Torches, sunstones, tonics. I keep a little of everything. The roads are dead, but somehow I always find stock.'), D(n.name, 'Take this torch. A Warden\'s torch, from before the moon turned. It drinks sunstones, not oil. F to shutter it, R to feed it a fresh stone. The dark out there is hungry, and it likes the taste of fear.'), D(n.name, 'And a little advice. The blue stones, the Wardstones, remember those who light them. Light one, and if you fall it will bring you back. There\'s one by the square.')); return end(() => { PL.hasLantern = true; PL.lanternOn = true; PL.tonics += 2; PL.oilFlasks += 1; UI.note('You receive a Warden\'s torch, 2 Crimson Tonics and a sunstone.', 'gold'); QS.set('main', M.WARD); }); }
       if (s === M.FROST2) { L.push(D(n.name, 'There you are. Looking for the village? They went down to the water to watch. You\'ve given them such a beautiful sky.'), D(n.name, 'The Bell. The Oath. The Tears. You thought you were mending them. Every Warden thinks that. You are the ninth, you know.'), D(n.name, 'The seals were never there to keep the Moon out, little Warden. They kept HIM in. His Majesty King Aurelian, who traded his kingdom for a night that never ends.'), D(n.name, 'And now the door is open. He wants to thank you in person. The Ashen Keep, up through Frostfang Pass.'), D(n.name, 'Go to him. Or don\'t. The Moon will come to you either way.')); return end(() => frostVanish()); }
       if (QS.stage('wards') === 1) { L.push(D(n.name, 'All nine stones burning blue. How bright you\'ve made the Vael. Here, a gift. I sharpened it myself.')); return end(() => { PL.swordLvl++; QS.set('wards', 2); UI.note('Frost hones your blade. (Damage up)', 'gold'); }); }
@@ -3011,6 +3075,10 @@ function buildHorrorEvents() {
   // the stranger in the road
   STRANGER.init();
   // first steps: a figure on the far shore
+  { const W = PROPS.wreck; const wt = SkeletonUtils.clone(MODELS.flashG.scene); wt.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); const ty = Math.max(groundH(W.x + 2, W.z + 1.5), 0) + 0.35; wt.position.set(W.x + 2, ty, W.z + 1.5); wt.rotation.set(Math.PI / 2, 0, 0.7); scene.add(wt);
+    const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameMat.map, color: 0xffe0b0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.6 })); glowS.scale.setScalar(2.2); glowS.position.set(W.x + 2, ty + 0.2, W.z + 1.5); scene.add(glowS);
+    ANIM.push(t => { const v = !PL.hasLantern && GAME.running; wt.visible = v; glowS.visible = v; glowS.material.opacity = 0.4 + Math.sin(t * 3) * 0.2; });
+    addInteract({ x: W.x + 2, z: W.z + 1.5, y: ty + 0.4, r: 4.5, cond: () => !PL.hasLantern, label: () => "Take the Warden's torch", act: () => { PL.hasLantern = true; PL.lanternOn = true; PL.oilFlasks += 1; AUD.sfx('pickup'); UI.note("You take the Warden's torch and a spare sunstone. F switches it on and off, R loads a fresh sunstone.", 'gold'); } }); }
   addTrigger({ x: PROPS.wreck.x, z: PROPS.wreck.z, r: 30, cond: () => QS.stage('main') === M.WAKE, fn: () => { const f = HALL.fig; const x = PL.pos.x - 40, z = PL.pos.z + 30; f.position.set(x, Math.max(groundH(x, z), -0.5), z); f.visible = true; HALL.t = 0; setTimeout(() => AUD.sfx('whisper'), 1500); } });
 }
 const STRANGER = {
@@ -3290,7 +3358,7 @@ function update(dt) {
   for (const tr of TRIGGERS) { if (tr.done && !tr.repeat) continue; if (tr.cool > 0) { tr.cool -= dt; continue; } if (Math.hypot(tr.x - PL.pos.x, tr.z - PL.pos.z) < tr.r && (!tr.cond || tr.cond())) { tr.done = true; if (tr.repeat) tr.cool = tr.repeat; tr.fn(); } }
   for (const w of Object.values(WS)) { w.crystal.rotation.y = t * 0.8; w.crystal.position.y = 4.7 + Math.sin(t * 1.5 + w.x) * 0.15; }
   for (const p of PAGES) if (p.glow.visible) p.glow.material.opacity = 0.35 + Math.sin(t * 2.5 + p.x) * 0.2;
-  updateLights(t); FX.update(dt); AUD.update(dt); UI.hud(t);
+  updateLights(t); updateAtmosphere(dt, t); FX.update(dt); AUD.update(dt); UI.hud(t);
   if (PL.nearFire && Math.random() < dt * 3) { }
   PL.hurtFlash = Math.max(0, PL.hurtFlash - dt * 2);
   if (finalPass) { finalPass.uniforms.uTime.value = t; finalPass.uniforms.uDread.value = PL.dread / 100; finalPass.uniforms.uHurt.value = PL.hurtFlash; }
@@ -3307,6 +3375,7 @@ function loop() {
   if (!GAME.running) { updateTheme(dt); if (GAME.built) { titleCam += dt * 0.03; const c = POI[0]; camera.position.set(c.x + Math.cos(titleCam) * 120, groundH(c.x, c.z) + 45, c.z + Math.sin(titleCam) * 120); camera.lookAt(c.x - 40, groundH(c.x, c.z) + 5, c.z); gtime += dt; UT.value = gtime; PL.pos.copy(camera.position); updateWorld(0); sky.position.copy(camera.position); updateLights(gtime); for (const a of ANIM) a(gtime, () => true, dt); render(); } return; }
   if (!UI.paused) update(dt);
   updateTheme(dt); render();
+  if (GAME.running) $('clickToPlay').classList.toggle('hidden', locked || UI.panelOpen() || !!UI.dialog || PL.dead || UI.ending || UI.cine);
 }
 
 async function init() {
@@ -3323,7 +3392,7 @@ async function init() {
     await step('Building Gullhaven…', () => { makeFlameMat(); for (const w of WARDSTONES) buildWardstone(w); buildGullhaven(MODELS); });
     await step('Burning Thornwick…', () => { buildThornwick(MODELS); buildGraveyard(); buildInn(MODELS); buildGallows(); buildLodge(); buildMill(); });
     await step('Raising the cathedral…', () => { buildFields(); buildStones(); buildMarsh(MODELS); buildCathedral(); buildAbbey(); buildLighthouse(); buildMine(); buildKeep(); buildMisc(MODELS); });
-    await step('Calling the villagers…', () => { buildNPCs(); buildPages(); buildQuestInteracts(); buildHorrorEvents(); buildZones(); FX.init(); HALL.init(); buildViewModel(); initLightPool(); buildPost(); buildChests(); prepCreatureModels(); });
+    await step('Calling the villagers…', () => { buildNPCs(); buildPages(); buildQuestInteracts(); buildHorrorEvents(); buildZones(); FX.init(); HALL.init(); buildViewModel(); initLightPool(); buildPost(); buildChests(); prepCreatureModels(); buildAtmosphere(); });
     await step('Drawing the map…', () => buildMapImage());
     bakeStatic();
     updateVegetation(POI[0].x, POI[0].z, true);
@@ -3357,7 +3426,7 @@ function newGame() {
   UI.cine = true; fade(true); $('fade').style.transition = 'none'; $('fade').style.opacity = 1;
   const lines = ['Thirty days since the moon turned red.', 'Thirty days since the dead stood up.', 'Your ship broke on the rocks of Blackmere.', 'You were the only one the lake gave back.'];
   lines.forEach((l, i) => setTimeout(() => UI.subtitle(l, 2600), 400 + i * 3000));
-  setTimeout(() => { $('fade').style.transition = 'opacity 3s'; $('fade').style.opacity = 0; UI.cine = false; UI.banner('Veilfall', 'Requiem of the Red Moon'); setTimeout(() => UI.note('WASD to move, mouse to look. Follow the gold marker on your compass.'), 3500); }, 400 + lines.length * 3000);
+  setTimeout(() => { $('fade').style.transition = 'opacity 3s'; $('fade').style.opacity = 0; UI.cine = false; UI.banner('Veilfall', 'Requiem of the Red Moon'); setTimeout(() => UI.note('Click to capture the mouse. WASD to move. Your torch lies in the wreck: look at it and press E.'), 3000); }, 400 + lines.length * 3000);
 }
 $('bNew').onclick = () => { if (localStorage.getItem('veilfall_save') && !confirm('Start a new game? Your saved progress will be lost.')) return; localStorage.removeItem('veilfall_save'); startGame(false); };
 $('bContinue').onclick = () => startGame(true);
