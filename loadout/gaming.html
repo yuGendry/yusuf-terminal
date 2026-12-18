@@ -1,0 +1,1584 @@
+<title>Loadout Gaming</title>
+<meta name="description" content="Chat with your squad: servers, channels, direct messages and looking-for-group posts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Unbounded:wght@600;700&display=swap">
+<style>
+  /* Dark first: a gaming chat lives at night. Light theme below. */
+  :root {
+    color-scheme: dark;
+    --bg0: #0a0d18; --bg1: #11152a; --bg2: #161a2e; --bg3: #1f2440; --bg4: #262c4b;
+    --line: #2a3050; --ink: #e8ebf7; --ink2: #a6add0; --ink3: #7a82a6;
+    --accent: #8b9bff; --accent-soft: #252c58; --accent-ink: #0a0d18;
+    --gold: #f2b544; --gold-soft: #3a2e14; --good: #4cc28a; --bad: #f07a72; --bad-soft: #3d1c1a;
+    --mention: rgba(242, 181, 68, .09); --mention-bar: #f2b544;
+    --scrim: rgba(3, 5, 12, .66);
+    --shadow: 0 10px 34px rgba(0, 0, 0, .45);
+    --display: "Unbounded", "Arial Black", system-ui, sans-serif;
+    --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      color-scheme: light;
+      --bg0: #d9dfec; --bg1: #e8ecf5; --bg2: #ffffff; --bg3: #eef1f7; --bg4: #e2e7f1;
+      --line: #d3d9e6; --ink: #12162a; --ink2: #4a5270; --ink3: #6c7593;
+      --accent: #2b44e8; --accent-soft: #dfe4ff; --accent-ink: #ffffff;
+      --gold: #b57406; --gold-soft: #fbefd6; --good: #1c8656; --bad: #c2413a; --bad-soft: #fbe2e0;
+      --mention: rgba(201, 130, 5, .08); --mention-bar: #c98205;
+      --scrim: rgba(18, 22, 42, .42); --shadow: 0 10px 30px rgba(18, 22, 42, .16);
+    }
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg0: #d9dfec; --bg1: #e8ecf5; --bg2: #ffffff; --bg3: #eef1f7; --bg4: #e2e7f1;
+    --line: #d3d9e6; --ink: #12162a; --ink2: #4a5270; --ink3: #6c7593;
+    --accent: #2b44e8; --accent-soft: #dfe4ff; --accent-ink: #ffffff;
+    --gold: #b57406; --gold-soft: #fbefd6; --good: #1c8656; --bad: #c2413a; --bad-soft: #fbe2e0;
+    --mention: rgba(201, 130, 5, .08); --mention-bar: #c98205;
+    --scrim: rgba(18, 22, 42, .42); --shadow: 0 10px 30px rgba(18, 22, 42, .16);
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg0); color: var(--ink); font: 15px/1.45 var(--body); -webkit-font-smoothing: antialiased; overflow: hidden; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  a { color: var(--accent); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ---------- Screens ---------- */
+  .screen { height: 100%; display: grid; place-items: center; padding: 20px; overflow-y: auto; }
+  .card { width: min(420px, 100%); background: var(--bg2); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); padding: 28px 24px; display: grid; gap: 14px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 22px; letter-spacing: -.02em; }
+  .brand small { display: block; font: 600 11px var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+  .logo { width: 40px; height: 40px; border-radius: 12px; background: var(--accent); display: grid; place-items: center; color: var(--accent-ink); flex: none; }
+  .card h1 { font-family: var(--display); font-weight: 700; font-size: 22px; letter-spacing: -.02em; margin: 0; line-height: 1.2; }
+  .card p { margin: 0; color: var(--ink2); }
+  .tiny { font-size: 12.5px; color: var(--ink3); margin: 0; }
+  .field { display: grid; gap: 6px; }
+  .field label, .label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); }
+  .input, .field input, .field select, .field textarea { width: 100%; min-height: 44px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--bg1); padding: 9px 12px; }
+  .field textarea { min-height: 80px; resize: vertical; }
+  .input:focus, .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--accent); }
+  .btn { border: 0; border-radius: 11px; padding: 11px 16px; font-weight: 700; background: var(--accent); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+  .btn.danger { background: var(--bad); color: #fff; }
+  .btn.small { padding: 7px 12px; font-size: 13.5px; border-radius: 9px; }
+  .btn.wide { width: 100%; }
+  .linkbtn { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 700; }
+  .linkbtn:hover { text-decoration: underline; }
+  .or { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; color: var(--ink3); font-size: 13px; }
+  .or::before, .or::after { content: ""; height: 1px; background: var(--line); }
+  .err { color: var(--bad); font-size: 13.5px; font-weight: 600; margin: 0; min-height: 1em; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .between { justify-content: space-between; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid transparent; background: var(--c); }
+  .swatch[aria-pressed="true"] { border-color: var(--ink); }
+
+  /* ---------- App layout ---------- */
+  .app { height: 100%; display: grid; grid-template-columns: 72px 248px minmax(0, 1fr) 248px; grid-template-rows: auto minmax(0, 1fr); }
+  .app.no-members { grid-template-columns: 72px 248px minmax(0, 1fr) 0; }
+  .demo-bar { grid-column: 1 / -1; background: var(--gold-soft); color: var(--gold); font-size: 13px; font-weight: 600; padding: 6px 14px; display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .demo-bar button { border: 0; background: none; color: inherit; font-weight: 800; text-decoration: underline; padding: 0; }
+
+  .rail { grid-column: 1; }
+  .side { grid-column: 2; }
+  .chat { grid-column: 3; }
+  .members { grid-column: 4; }
+  .rail { background: var(--bg0); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0; overflow-y: auto; scrollbar-width: none; }
+  .rail-btn { position: relative; width: 48px; height: 48px; border-radius: 24px; border: 0; background: var(--bg2); color: var(--ink); display: grid; place-items: center; font: 700 16px var(--display); transition: border-radius .15s, background .15s; flex: none; }
+  .rail-btn:hover, .rail-btn[aria-current="true"] { border-radius: 15px; background: var(--c, var(--accent)); color: #fff; }
+  .rail-btn.server { background: var(--c); color: #fff; }
+  .rail-btn.server:not([aria-current="true"]):not(:hover) { border-radius: 24px; opacity: .92; }
+  .rail-btn[aria-current="true"]::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 5px; border-radius: 0 4px 4px 0; background: var(--ink); }
+  .rail-btn .dot { position: absolute; right: -2px; bottom: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--bad); color: #fff; font: 700 11px/18px var(--body); border: 3px solid var(--bg0); box-sizing: content-box; }
+  .rail-btn.add { background: var(--bg2); color: var(--good); font-size: 24px; font-family: var(--body); }
+  .rail-btn.add:hover { background: var(--good); color: #fff; }
+  .rail-sep { width: 32px; height: 2px; border-radius: 1px; background: var(--line); flex: none; }
+
+  .side { background: var(--bg1); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; }
+  .side-head { height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--line); font-weight: 700; }
+  .side-head button { border: 0; background: none; padding: 6px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font-weight: 800; text-align: left; min-width: 0; }
+  .side-head .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side-list { overflow-y: auto; padding: 12px 8px; display: grid; align-content: start; gap: 2px; }
+  .side-label { display: flex; justify-content: space-between; align-items: center; padding: 10px 8px 4px; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); }
+  .side-label button { border: 0; background: none; color: var(--ink3); font-size: 18px; line-height: 1; padding: 0 2px; }
+  .side-label button:hover { color: var(--ink); }
+  .chan { display: flex; align-items: center; gap: 8px; border: 0; background: none; text-align: left; width: 100%; padding: 7px 8px; border-radius: 8px; color: var(--ink3); font-weight: 600; min-width: 0; }
+  .chan:hover { background: var(--bg3); color: var(--ink2); }
+  .chan[aria-current="true"] { background: var(--bg4); color: var(--ink); }
+  .chan.unread { color: var(--ink); font-weight: 800; }
+  .chan .hash { font: 600 17px var(--mono); opacity: .8; width: 16px; text-align: center; flex: none; }
+  .chan .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .chan .badge { background: var(--bad); color: #fff; border-radius: 9px; font: 700 11px/18px var(--body); min-width: 18px; padding: 0 5px; text-align: center; }
+  .dmrow { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; align-items: center; }
+  .dmrow small { display: block; color: var(--ink3); font-weight: 500; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .me { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 10px; background: var(--bg0); }
+  .me b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .me small { display: block; color: var(--ink3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .iconbtn { width: 34px; height: 34px; border-radius: 9px; border: 0; background: none; color: var(--ink2); display: grid; place-items: center; }
+  .iconbtn:hover { background: var(--bg3); color: var(--ink); }
+
+  .avatar { position: relative; width: 36px; height: 36px; border-radius: 50%; background: var(--c); color: #fff; display: grid; place-items: center; font: 700 15px var(--body); flex: none; overflow: visible; }
+  .avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  .avatar.lg { width: 72px; height: 72px; font-size: 28px; }
+  .avatar.sm { width: 24px; height: 24px; font-size: 11px; }
+  .presence { position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--pbg, var(--bg1)); background: var(--ink3); }
+  .presence.online { background: var(--good); }
+  .presence.idle { background: var(--gold); }
+  .presence.dnd { background: var(--bad); }
+  .presence.offline { background: var(--bg4); box-shadow: inset 0 0 0 3px var(--ink3); }
+  .avatar.lg .presence { width: 20px; height: 20px; border-width: 4px; }
+
+  /* ---------- Chat ---------- */
+  .chat { background: var(--bg2); display: grid; grid-template-rows: 54px minmax(0, 1fr) auto; min-width: 0; }
+  .chat-head { display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); min-width: 0; }
+  .chat-head h2 { margin: 0; font-size: 16px; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .chat-head h2 .hash { font: 600 20px var(--mono); color: var(--ink3); }
+  .chat-head .topic { color: var(--ink3); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; border-left: 1px solid var(--line); padding-left: 10px; }
+  .chat-head .tools { display: flex; gap: 2px; margin-left: auto; }
+  .menu-btn { display: none; }
+  .log { overflow-y: auto; padding: 16px 0 8px; display: flex; flex-direction: column; }
+  .log-start { padding: 12px 18px 18px; }
+  .log-start .big { width: 64px; height: 64px; border-radius: 50%; background: var(--bg4); display: grid; place-items: center; font: 600 34px var(--mono); color: var(--ink2); margin-bottom: 10px; }
+  .log-start h3 { font-family: var(--display); font-size: 24px; letter-spacing: -.02em; margin: 0 0 4px; }
+  .log-start p { margin: 0; color: var(--ink2); }
+  .older { align-self: center; margin: 6px 0 14px; }
+  .day { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin: 14px 18px 6px; color: var(--ink3); font: 600 12px var(--body); }
+  .day::before, .day::after { content: ""; height: 1px; background: var(--line); }
+  .msg { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; padding: 6px 48px 4px 18px; margin-top: 10px; }
+  .msg.cont { margin-top: 0; padding-top: 2px; }
+  .msg:hover, .msg:focus-within { background: var(--bg3); }
+  .msg.mention { background: var(--mention); box-shadow: inset 3px 0 0 var(--mention-bar); }
+  .msg .avatar { width: 40px; height: 40px; cursor: pointer; }
+  .msg .gutter { font: 500 10.5px var(--mono); color: var(--ink3); text-align: right; padding-top: 4px; opacity: 0; }
+  .msg.cont:hover .gutter { opacity: 1; }
+  .mhead { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .mname { border: 0; background: none; padding: 0; font-weight: 700; color: var(--uc, var(--ink)); }
+  .mname:hover { text-decoration: underline; }
+  .mhead time { font: 500 11.5px var(--mono); color: var(--ink3); }
+  .tag { font: 800 10px var(--body); letter-spacing: .06em; text-transform: uppercase; border-radius: 5px; padding: 2px 6px; background: var(--accent-soft); color: var(--accent); }
+  .tag.gold { background: var(--gold-soft); color: var(--gold); }
+  .mtext { color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.5; }
+  .mtext code { font: 500 13px var(--mono); background: var(--bg0); padding: 1px 5px; border-radius: 5px; }
+  .mtext pre { font: 500 13px/1.5 var(--mono); background: var(--bg0); padding: 10px 12px; border-radius: 9px; overflow-x: auto; margin: 6px 0; white-space: pre; }
+  .mtext pre code { background: none; padding: 0; }
+  .mtext .men { background: var(--accent-soft); color: var(--accent); font-weight: 700; border-radius: 5px; padding: 0 3px; }
+  .mtext .spoiler { background: var(--ink3); color: transparent; border-radius: 4px; cursor: pointer; padding: 0 2px; }
+  .mtext .spoiler.shown { background: var(--bg4); color: inherit; }
+  .edited { font-size: 11px; color: var(--ink3); margin-left: 4px; }
+  .mreply { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink3); margin-bottom: 2px; min-width: 0; }
+  .mreply::before { content: ""; width: 22px; height: 10px; border: 2px solid var(--line); border-right: 0; border-bottom: 0; border-radius: 8px 0 0 0; margin-left: -30px; margin-top: 8px; flex: none; }
+  .mreply b { color: var(--ink2); flex: none; }
+  .mreply span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reacts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .react { border: 1.5px solid var(--line); background: var(--bg1); border-radius: 9px; padding: 2px 8px; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
+  .react b { font: 700 12px var(--mono); color: var(--ink2); }
+  .react[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .react[aria-pressed="true"] b { color: var(--accent); }
+  .mactions { position: absolute; right: 14px; top: -14px; display: none; background: var(--bg2); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow); padding: 2px; }
+  .msg:hover .mactions, .msg:focus-within .mactions { display: flex; }
+  .mactions button { width: 32px; height: 30px; border: 0; background: none; border-radius: 7px; color: var(--ink2); display: grid; place-items: center; font-size: 15px; }
+  .mactions button:hover { background: var(--bg3); color: var(--ink); }
+  .blocked-msg { color: var(--ink3); font-style: italic; font-size: 13.5px; }
+  .edit-box { display: grid; gap: 6px; }
+  .edit-box textarea { width: 100%; min-height: 44px; border: 1.5px solid var(--accent); border-radius: 10px; background: var(--bg1); padding: 8px 10px; resize: vertical; }
+
+  .lfg { margin-top: 6px; max-width: 440px; border: 1.5px solid var(--line); border-left: 4px solid var(--gold); background: var(--bg1); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
+  .lfg-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .lfg h4 { margin: 0; font-size: 16px; }
+  .lfg .meta { color: var(--ink2); font-size: 13px; }
+  .slots { display: flex; gap: 4px; flex-wrap: wrap; }
+  .slot { width: 26px; height: 26px; border-radius: 50%; border: 2px dashed var(--line); }
+  .slot.full { border: 0; }
+  .lfg-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .composer { padding: 0 16px 14px; }
+  .reply-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg1); border-radius: 12px 12px 0 0; padding: 7px 12px; font-size: 13px; color: var(--ink2); }
+  .reply-bar button { border: 0; background: none; color: var(--ink3); font-size: 18px; line-height: 1; }
+  .box { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 4px; align-items: end; background: var(--bg3); border-radius: 12px; padding: 6px; }
+  .reply-bar + .box { border-radius: 0 0 12px 12px; }
+  .box textarea { border: 0; background: none; resize: none; padding: 9px 8px; max-height: 40vh; min-height: 40px; line-height: 1.45; }
+  .box textarea:focus { outline: none; }
+  .box .iconbtn { width: 38px; height: 38px; }
+  .box .send { color: var(--accent); }
+  .typing { height: 20px; padding: 2px 4px 0; font-size: 12.5px; color: var(--ink2); }
+  .typing b { color: var(--ink); }
+
+  .members { background: var(--bg1); overflow-y: auto; padding: 8px 8px 16px; }
+  .app.no-members .members { display: none; }
+  .mem { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; border: 0; background: none; text-align: left; padding: 6px 8px; border-radius: 8px; }
+  .mem:hover { background: var(--bg3); }
+  .mem.off { opacity: .5; }
+  .mem b { display: flex; gap: 6px; align-items: center; font-size: 14px; overflow: hidden; white-space: nowrap; color: var(--uc, var(--ink)); }
+  .mem b span { overflow: hidden; text-overflow: ellipsis; }
+  .mem small { display: block; font-size: 12px; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mem small.playing { color: var(--gold); font-weight: 600; }
+  .crown { color: var(--gold); font-size: 12px; flex: none; }
+
+  .empty { margin: auto; text-align: center; color: var(--ink2); padding: 30px; max-width: 420px; display: grid; gap: 10px; justify-items: center; }
+  .empty h3 { font-family: var(--display); font-size: 20px; margin: 0; color: var(--ink); }
+
+  /* ---------- Overlays ---------- */
+  .modal { position: fixed; inset: 0; z-index: 40; background: var(--scrim); display: grid; place-items: center; padding: 16px; }
+  .modal .card { max-height: calc(100% - 32px); overflow-y: auto; position: relative; }
+  .modal .x { position: absolute; right: 12px; top: 12px; }
+  .pop { position: fixed; z-index: 45; background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+  .emoji-pop { padding: 8px; display: grid; grid-template-columns: repeat(8, 36px); gap: 2px; }
+  .emoji-pop button { width: 36px; height: 36px; border: 0; background: none; border-radius: 8px; font-size: 20px; }
+  .emoji-pop button:hover { background: var(--bg3); }
+  .menu { padding: 6px; display: grid; min-width: 200px; }
+  .menu button { border: 0; background: none; text-align: left; padding: 9px 10px; border-radius: 8px; font-weight: 600; }
+  .menu button:hover { background: var(--bg3); }
+  .menu button.bad { color: var(--bad); }
+  .menu hr { border: 0; height: 1px; background: var(--line); margin: 4px 6px; }
+  .profile-card { width: min(320px, calc(100vw - 24px)); overflow: hidden; }
+  .profile-card .banner { height: 64px; background: var(--c); }
+  .profile-card .inner { padding: 0 16px 16px; display: grid; gap: 10px; }
+  .profile-card .avatar.lg { margin-top: -36px; border: 5px solid var(--bg2); width: 82px; height: 82px; --pbg: var(--bg2); }
+  .profile-card h3 { margin: 0; font-size: 19px; }
+  .profile-card .playing { background: var(--bg1); border-radius: 10px; padding: 8px 10px; font-size: 13.5px; }
+  .profile-card .playing b { color: var(--gold); }
+  .code { font: 600 22px var(--mono); letter-spacing: .12em; background: var(--bg1); border: 1.5px dashed var(--line); border-radius: 12px; padding: 12px; text-align: center; user-select: all; }
+  .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 20px); background: var(--ink); color: var(--bg2); padding: 10px 16px; border-radius: 12px; font-weight: 600; font-size: 14px; opacity: 0; transition: opacity .2s, transform .2s; z-index: 60; pointer-events: none; max-width: calc(100% - 32px); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .loading { height: 100%; display: grid; place-items: center; color: var(--ink3); }
+
+  /* ---------- Small screens ---------- */
+  @media (max-width: 1100px) {
+    .app, .app.no-members { grid-template-columns: 72px 232px minmax(0, 1fr) 0; }
+    .members { position: fixed; right: 0; top: 0; bottom: 0; width: min(280px, 85vw); z-index: 30; box-shadow: var(--shadow); }
+    .app.no-members .members { display: none; }
+    .app:not(.show-members) .members { display: none; }
+    .shade.members-shade { display: block; }
+  }
+  @media (max-width: 720px) {
+    .app, .app.no-members { grid-template-columns: 0 0 minmax(0, 1fr) 0; }
+    .rail, .side { position: fixed; top: 0; bottom: 0; z-index: 30; transform: translateX(calc(-100% - 100px)); transition: transform .2s; }
+    .rail { left: 0; width: 72px; }
+    .side { left: 72px; width: min(260px, calc(100vw - 72px)); }
+    .app.nav-open .rail, .app.nav-open .side { transform: none; }
+    .menu-btn { display: grid; }
+    .msg { padding-right: 14px; gap: 10px; grid-template-columns: 34px minmax(0, 1fr); padding-left: 12px; }
+    .msg .avatar { width: 34px; height: 34px; }
+    .chat-head .topic { display: none; }
+    .composer { padding: 0 10px 10px; }
+  }
+  .shade { position: fixed; inset: 0; background: var(--scrim); z-index: 25; border: 0; padding: 0; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+</style>
+
+<div id="root"><div class="loading">Loading Loadout Gaming…</div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/*__CONFIG__*/
+const CFG = typeof GAMING_CONFIG !== "undefined" ? GAMING_CONFIG : null;
+const GAME_NAMES = ["A Short Hike", "Alan Wake 2", "Among Us", "Animal Crossing: New Horizons", "Animal Well", "Apex Legends", "Astro Bot", "Balatro", "Baldur's Gate 3", "Beat Saber", "Blue Prince", "Brawl Stars", "Call of Duty: Black Ops 6", "Call of Duty: Warzone", "Candy Crush Saga", "Celeste", "Cities: Skylines", "Civilization VI", "Clair Obscur: Expedition 33", "Clash Royale", "Counter-Strike 2", "Cult of the Lamb", "Cuphead", "Cyberpunk 2077", "Dead Cells", "Death Stranding 2: On the Beach", "Deep Rock Galactic", "Destiny 2", "Diablo IV", "Disco Elysium", "Dispatch", "Donkey Kong Bananza", "Doom: The Dark Ages", "Dredge", "EA Sports FC 26", "Elden Ring", "Elden Ring Nightreign", "Factorio", "Fall Guys", "Final Fantasy VII Rebirth", "Final Fantasy XVI", "Fortnite", "Forza Horizon 5", "Frostpunk 2", "Genshin Impact", "Geometry Dash", "Ghost of Tsushima", "Ghost of Yōtei", "God of War Ragnarök", "Gran Turismo 7", "Grand Theft Auto V", "Hades", "Hades II", "Helldivers 2", "Hi-Fi Rush", "Hogwarts Legacy", "Hollow Knight", "Hollow Knight: Silksong", "Honkai: Star Rail", "Horizon Forbidden West", "Indiana Jones and the Great Circle", "Inside", "It Takes Two", "Journey", "Just Dance 2025 Edition", "Kingdom Come: Deliverance II", "Kirby and the Forgotten Land", "League of Legends", "LEGO Star Wars: The Skywalker Saga", "Lethal Company", "Lies of P", "Mario Kart 8 Deluxe", "Mario Kart World", "Marvel Rivals", "Marvel's Spider-Man 2", "Metaphor: ReFantazio", "Metroid Prime 4: Beyond", "Minecraft", "Monster Hunter Wilds", "Monument Valley", "NBA 2K26", "Nintendo Switch Sports", "No Man's Sky", "Ori and the Will of the Wisps", "Outer Wilds", "Overcooked! 2", "Overwatch 2", "Palworld", "Path of Exile 2", "Peak", "Pentiment", "Persona 5 Royal", "Phasmophobia", "Pikmin 4", "Pokémon GO", "Pokémon Legends: Z-A", "Portal 2", "R.E.P.O.", "Rainbow Six Siege", "Red Dead Redemption 2", "Resident Evil 4", "Ring Fit Adventure", "Roblox", "Rocket League", "Satisfactory", "Sea of Thieves", "Sekiro: Shadows Die Twice", "Sifu", "Silent Hill 2", "Slay the Spire", "Spiritfarer", "Splatoon 3", "Split Fiction", "Stardew Valley", "Stray", "Street Fighter 6", "Subnautica", "Super Mario Bros. Wonder", "Super Mario Odyssey", "Super Smash Bros. Ultimate", "Tekken 8", "Terraria", "Tetris Effect: Connected", "The Last of Us Part I", "The Last of Us Part II Remastered", "The Sims 4", "The Witcher 3: Wild Hunt", "Tunic", "Unpacking", "Valheim", "Valorant", "Vampire Survivors", "Warframe", "What Remains of Edith Finch", "XCOM 2", "Zelda: Breath of the Wild", "Zelda: Tears of the Kingdom"];
+
+/* ===================== Utilities ===================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const COLORS = ["#7c8cff", "#f2b544", "#3fbf86", "#f07a72", "#c58af9", "#4fb8e8", "#ff9a4d", "#e86fae"];
+const EMOJI = ["👍", "❤️", "😂", "🔥", "🎮", "🏆", "💀", "😮", "😢", "🙏", "💯", "👀", "🎉", "😎", "🤝", "⚡", "🕹️", "🎯", "🛡️", "⚔️", "🧠", "🍿", "☕", "🤣", "😡", "🥶", "🤡", "✅", "❌", "❓", "👋", "🫡"];
+const QUICK = ["👍", "🔥", "😂", "🎮", "💀"];
+const PLATFORMS = ["PC", "PlayStation", "Xbox", "Switch", "Mobile", "Cross-play"];
+const DEFAULT_CHANNELS = [
+  { name: "general", topic: "Hang out and talk about anything" },
+  { name: "looking-for-group", topic: "Post what you're playing and find a squad" },
+  { name: "clips-and-highlights", topic: "Share your best plays" },
+];
+const ONLINE_MS = 150000;
+const MAX_LEN = 2000;
+const ms = t => t == null ? Date.now() : typeof t === "number" ? t : t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : Date.now();
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+function randomCode(n = 8) {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", a = new Uint32Array(n);
+  crypto.getRandomValues(a);
+  return [...a].map(x => abc[x % abc.length]).join("");
+}
+function initials(name) {
+  const w = String(name || "?").trim().split(/\s+/).filter(Boolean);
+  return ((w[0] || "?")[0] + (w.length > 1 ? w[1][0] : "")).toUpperCase();
+}
+function serverIcon(name) {
+  const w = String(name || "").replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  return w.length ? (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase() : "LG";
+}
+function slugChannel(s) { return String(s).toLowerCase().trim().replace(/\s+/g, "-").replace(/[^a-z0-9_-]/g, "").replace(/-+/g, "-").slice(0, 32); }
+function timeLabel(t) { return new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+function dayLabel(t) {
+  const d = new Date(t), today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  return diff === 0 ? "Today" : diff === 1 ? "Yesterday" : d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+}
+function stamp(t) { const d = dayLabel(t); return (d === "Today" || d === "Yesterday" ? d + " at " : new Date(t).toLocaleDateString() + " ") + timeLabel(t); }
+let toastTimer;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600); }
+async function copyText(text, el) {
+  try { await navigator.clipboard.writeText(text); toast("Copied"); }
+  catch { if (el) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } toast("Press Ctrl+C to copy"); }
+}
+const ICON = {
+  logo: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"></path><path d="M17.3 5H6.7a4 4 0 0 0-3.9 3.2l-1 5.5A3 3 0 0 0 4.7 17c.9 0 1.7-.5 2.1-1.2L8 14h8l1.2 1.8c.4.7 1.2 1.2 2.1 1.2a3 3 0 0 0 2.9-3.3l-1-5.5A4 4 0 0 0 17.3 5z"></path></svg>',
+  compass: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5z"></path></svg>',
+  gear: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>',
+  users: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"></path></svg>',
+  invite: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M19 8v6M22 11h-6"></path></svg>',
+  menu: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>',
+  send: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"></path></svg>',
+  smile: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"></path></svg>',
+  pad: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"></path><path d="M17.3 5H6.7a4 4 0 0 0-3.9 3.2l-1 5.5A3 3 0 0 0 4.7 17c.9 0 1.7-.5 2.1-1.2L8 14h8l1.2 1.8c.4.7 1.2 1.2 2.1 1.2a3 3 0 0 0 2.9-3.3l-1-5.5A4 4 0 0 0 17.3 5z"></path></svg>',
+  reply: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17 4 12l5-5"></path><path d="M20 18v-2a4 4 0 0 0-4-4H4"></path></svg>',
+  edit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"></path></svg>',
+  trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"></path></svg>',
+  more: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>',
+  x: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>',
+  caret: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>',
+  google: '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"></path><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"></path><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.4 0 20.1 0 24s1 7.6 2.6 10.8l7.9-6.2z"></path><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.2C6.6 42.6 14.6 48 24 48z"></path></svg>',
+};
+
+/* ===================== Message formatting ===================== */
+// Text is escaped first; only the markup below is added: **bold**, *italic*, ~~strike~~, ||spoiler||, `code`, ```blocks```, links and @mentions.
+function formatText(text, names) {
+  const parts = String(text).split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  return parts.map((p, i) => {
+    if (i % 2) {
+      if (p.startsWith("```")) return `<pre><code>${esc(p.slice(3, -3).replace(/^[a-z]*\n/i, ""))}</code></pre>`;
+      return `<code>${esc(p.slice(1, -1))}</code>`;
+    }
+    const links = [];
+    let s = esc(p).replace(/(https?:\/\/[^\s<]+[^\s<.,:;"')\]!?])/g, url => { links.push(`<a href="${url}" target="_blank" rel="noopener noreferrer nofollow">${url}</a>`); return "\u0000" + (links.length - 1) + "\u0000"; });
+    s = s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+      .replace(/(^|[^*\w])\*(?!\s)(.+?)\*(?!\w)/g, "$1<i>$2</i>")
+      .replace(/(^|\W)_(?!\s)(.+?)_(?!\w)/g, "$1<i>$2</i>")
+      .replace(/~~(.+?)~~/g, "<s>$1</s>")
+      .replace(/\|\|(.+?)\|\|/g, '<span class="spoiler" role="button" tabindex="0" aria-label="Spoiler, select to reveal">$1</span>');
+    for (const n of names) {
+      const en = esc(n).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      s = s.replace(new RegExp("@" + en + "(?![\\w])", "gi"), m => `<span class="men">${m}</span>`);
+    }
+    s = s.replace(/@(everyone|here)\b/g, '<span class="men">@$1</span>');
+    return s.replace(/\u0000(\d+)\u0000/g, (_, n) => links[+n]);
+  }).join("");
+}
+
+/* ===================== Backend: Firebase ===================== */
+async function firebaseBackend(cfg) {
+  const base = "https://www.gstatic.com/firebasejs/12.6.0/";
+  const [appMod, A, F] = await Promise.all(["firebase-app", "firebase-auth", "firebase-firestore"].map(m => import(base + m + ".js")));
+  const app = appMod.initializeApp(cfg.firebase);
+  const auth = A.getAuth(app);
+  const db = F.getFirestore(app);
+  if (cfg.emulator) { A.connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true }); F.connectFirestoreEmulator(db, "127.0.0.1", 8080); }
+  const ts = () => F.serverTimestamp();
+  const data = d => d.data({ serverTimestamps: "estimate" });
+  const place = w => w.dm ? F.doc(db, "g_dms", w.dm) : F.doc(db, "g_servers", w.sid, "channels", w.cid);
+  return {
+    kind: "firebase",
+    onAuth: cb => A.onAuthStateChanged(auth, u => cb(u && { uid: u.uid, email: u.email, name: u.displayName, photo: u.photoURL })),
+    redirectResult: () => A.getRedirectResult(auth),
+    async google() {
+      const p = new A.GoogleAuthProvider();
+      try { await A.signInWithPopup(auth, p); }
+      catch (e) { if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") return A.signInWithRedirect(auth, p); throw e; }
+    },
+    emailSignIn: (e, p) => A.signInWithEmailAndPassword(auth, e, p),
+    async emailSignUp(e, p) { const c = await A.createUserWithEmailAndPassword(auth, e, p); A.sendEmailVerification(c.user).catch(() => {}); },
+    reset: e => A.sendPasswordResetEmail(auth, e),
+    signOut: () => A.signOut(auth),
+
+    watchProfile: (uid, cb) => F.onSnapshot(F.doc(db, "g_users", uid), s => cb(s.exists() ? { uid, ...data(s) } : null), () => cb(null)),
+    saveProfile: (uid, p) => F.setDoc(F.doc(db, "g_users", uid), {
+      name: p.name, color: p.color, status: p.status || "online", playing: p.playing || null, photo: p.photo || null,
+      lastSeen: ts(), created: p.created || ts(),
+    }),
+    heartbeat: (uid, status) => F.updateDoc(F.doc(db, "g_users", uid), { lastSeen: ts(), status }),
+    watchBlocks: (uid, cb) => F.onSnapshot(F.doc(db, "g_users", uid, "private", "blocks"), s => cb(new Set((s.exists() && s.data().uids) || [])), () => cb(new Set())),
+    saveBlocks: (uid, set) => F.setDoc(F.doc(db, "g_users", uid, "private", "blocks"), { uids: [...set] }),
+
+    watchMyServers(uid, cb) {
+      const subs = new Map(), servers = new Map(), joined = new Map(), tries = new Map();
+      let ids = new Set(), stopped = false;
+      const emit = () => cb([...servers.values()].filter(Boolean).sort((a, b) => (joined.get(a.id) || 0) - (joined.get(b.id) || 0)));
+      // A brand-new membership shows up locally before the database confirms it, so reading the server can be
+      // refused for a moment. Retry a few times while we're still a member.
+      const watch = sid => subs.set(sid, F.onSnapshot(F.doc(db, "g_servers", sid),
+        s => { tries.delete(sid); servers.set(sid, s.exists() ? { id: sid, ...data(s) } : null); emit(); },
+        () => {
+          subs.delete(sid); servers.delete(sid); emit();
+          const n = (tries.get(sid) || 0) + 1;
+          tries.set(sid, n);
+          if (n <= 5) setTimeout(() => { if (!stopped && ids.has(sid) && !subs.has(sid)) watch(sid); }, 400 * n);
+        }));
+      const un = F.onSnapshot(F.query(F.collectionGroup(db, "members"), F.where("uid", "==", uid)), snap => {
+        ids = new Set();
+        snap.docs.forEach(d => { const sid = d.ref.parent.parent.id; ids.add(sid); joined.set(sid, ms(data(d).joined)); });
+        for (const [sid, u] of subs) if (!ids.has(sid)) { u(); subs.delete(sid); servers.delete(sid); }
+        for (const sid of ids) if (!subs.has(sid)) { tries.delete(sid); watch(sid); }
+        emit();
+      }, () => cb([]));
+      return () => { stopped = true; un(); subs.forEach(u => u()); };
+    },
+    async createServer(uid, s) {
+      const ref = F.doc(F.collection(db, "g_servers")), code = randomCode();
+      const b = F.writeBatch(db);
+      b.set(ref, { name: s.name, ownerId: uid, icon: s.icon, color: s.color, inviteCode: code, created: ts() });
+      b.set(F.doc(db, "g_servers", ref.id, "members", uid), { uid, role: "owner", joined: ts() });
+      b.set(F.doc(db, "g_invites", code), { serverId: ref.id, created: ts() });
+      DEFAULT_CHANNELS.forEach((c, i) => b.set(F.doc(F.collection(db, "g_servers", ref.id, "channels")), { name: c.name, topic: c.topic, position: i, created: ts() }));
+      await b.commit();
+      return ref.id;
+    },
+    async joinServer(uid, code) {
+      const inv = await F.getDoc(F.doc(db, "g_invites", code));
+      if (!inv.exists()) throw { code: "bad-invite" };
+      const sid = inv.data().serverId;
+      // Already in? Check our own membership record. (Not the server document: an open listener on it can
+      // still answer "yes" for a moment after we've been removed.)
+      try { if ((await F.getDoc(F.doc(db, "g_servers", sid, "members", uid))).exists()) return sid; } catch {}
+      try { await F.setDoc(F.doc(db, "g_servers", sid, "members", uid), { uid, role: "member", invite: code, joined: ts() }); }
+      catch (e) { throw e && e.code === "permission-denied" ? { code: "join-refused" } : e; }
+      return sid;
+    },
+    leaveServer: (uid, sid) => F.deleteDoc(F.doc(db, "g_servers", sid, "members", uid)),
+    updateServer: (sid, p) => F.updateDoc(F.doc(db, "g_servers", sid), p),
+    async newInvite(sid, oldCode) {
+      const code = randomCode(), b = F.writeBatch(db);
+      b.update(F.doc(db, "g_servers", sid), { inviteCode: code });
+      b.set(F.doc(db, "g_invites", code), { serverId: sid, created: ts() });
+      if (oldCode) b.delete(F.doc(db, "g_invites", oldCode));
+      await b.commit();
+      return code;
+    },
+    async deleteServer(sid, code) { const b = F.writeBatch(db); b.delete(F.doc(db, "g_servers", sid)); if (code) b.delete(F.doc(db, "g_invites", code)); await b.commit(); },
+    watchChannels: (sid, cb) => F.onSnapshot(F.query(F.collection(db, "g_servers", sid, "channels"), F.orderBy("position")), s => cb(s.docs.map(d => ({ id: d.id, ...data(d), lastMessageAt: d.data().lastMessageAt ? ms(data(d).lastMessageAt) : 0 }))), () => cb([])),
+    createChannel: (sid, c) => F.addDoc(F.collection(db, "g_servers", sid, "channels"), { name: c.name, topic: c.topic || "", position: c.position, created: ts() }).then(r => r.id),
+    updateChannel: (sid, cid, p) => F.updateDoc(F.doc(db, "g_servers", sid, "channels", cid), p),
+    deleteChannel: (sid, cid) => F.deleteDoc(F.doc(db, "g_servers", sid, "channels", cid)),
+    watchMembers: (sid, cb) => F.onSnapshot(F.collection(db, "g_servers", sid, "members"), s => cb(s.docs.map(d => ({ uid: d.id, ...data(d) }))), () => cb([])),
+    kick: (sid, uid) => F.deleteDoc(F.doc(db, "g_servers", sid, "members", uid)),
+    async ban(sid, uid, by) { const b = F.writeBatch(db); b.set(F.doc(db, "g_servers", sid, "bans", uid), { by, at: ts() }); b.delete(F.doc(db, "g_servers", sid, "members", uid)); await b.commit(); },
+
+    watchMessages: (w, n, cb) => F.onSnapshot(F.query(F.collection(place(w), "messages"), F.orderBy("created", "desc"), F.limit(n)),
+      s => cb(s.docs.map(d => { const v = data(d); return { id: d.id, ...v, created: ms(v.created), edited: v.edited ? ms(v.edited) : 0 }; }).reverse()), () => cb([])),
+    async send(w, uid, m) {
+      const b = F.writeBatch(db), ref = F.doc(F.collection(place(w), "messages"));
+      const d = { authorId: uid, text: m.text || "", created: ts() };
+      if (m.replyTo) d.replyTo = m.replyTo;
+      if (m.lfg) d.lfg = m.lfg;
+      b.set(ref, d);
+      if (w.dm) b.update(place(w), { updated: ts(), lastText: (m.text || "Looking for group: " + m.lfg.game).slice(0, 120), lastAuthor: uid });
+      else b.update(place(w), { lastMessageAt: ts() });
+      await b.commit();
+    },
+    edit: (w, mid, text) => F.updateDoc(F.doc(place(w), "messages", mid), { text, edited: ts() }),
+    remove: (w, mid) => F.deleteDoc(F.doc(place(w), "messages", mid)),
+    setReactions: (w, mid, uid, list) => F.updateDoc(F.doc(place(w), "messages", mid), { ["reactions." + uid]: list.length ? list : F.deleteField() }),
+    setTyping: (w, uid) => F.setDoc(F.doc(place(w), "typing", uid), { at: ts() }),
+    watchTyping: (w, cb) => F.onSnapshot(F.collection(place(w), "typing"), s => cb(s.docs.map(d => ({ uid: d.id, at: ms(data(d).at) }))), () => cb([])),
+
+    watchDMs: (uid, cb) => F.onSnapshot(F.query(F.collection(db, "g_dms"), F.where("members", "array-contains", uid)),
+      s => cb(s.docs.map(d => { const v = data(d); return { id: d.id, ...v, updated: ms(v.updated) }; })), () => cb([])),
+    async openDM(uid, other) {
+      const members = [uid, other].sort(), id = members.join("_"), ref = F.doc(db, "g_dms", id);
+      const s = await F.getDoc(ref);
+      if (!s.exists()) await F.setDoc(ref, { members, updated: ts(), lastText: "", lastAuthor: uid });
+      return id;
+    },
+    report: r => F.addDoc(F.collection(db, "g_reports"), { ...r, at: ts() }),
+  };
+}
+
+/* ===================== Backend: demo (stays in this browser) ===================== */
+function demoBackend() {
+  const KEY = "loadout-gaming-demo-v1";
+  const now = Date.now(), min = 60000;
+  const SAMPLE = {
+    nova: { name: "Nova", color: "#c58af9", status: "online", playing: "Helldivers 2" },
+    pixel: { name: "Pixel", color: "#3fbf86", status: "online", playing: "Balatro" },
+    ranger: { name: "Ranger", color: "#ff9a4d", status: "idle", playing: null },
+    echo: { name: "Echo", color: "#4fb8e8", status: "online", playing: null, offline: true },
+  };
+  function seed() {
+    const users = {};
+    for (const [uid, p] of Object.entries(SAMPLE)) users[uid] = { uid, ...p, sample: true, lastSeen: p.offline ? now - 864e5 : now, created: now - 30 * 864e5 };
+    const m = (id, authorId, text, ago, extra = {}) => ({ id, authorId, text, created: now - ago * min, ...extra });
+    return {
+      users, blocks: [],
+      servers: { lounge: { id: "lounge", name: "Loadout Lounge", ownerId: "nova", icon: "LL", color: "#7c8cff", inviteCode: "LOUNGE24", created: now - 20 * 864e5 } },
+      members: { lounge: { nova: { role: "owner", joined: now - 20 * 864e5 }, pixel: { role: "member", joined: now - 19 * 864e5 }, ranger: { role: "member", joined: now - 9 * 864e5 }, echo: { role: "member", joined: now - 4 * 864e5 }, me: { role: "member", joined: now - 864e5 } } },
+      invites: { LOUNGE24: "lounge" },
+      channels: { lounge: {
+        welcome: { id: "welcome", name: "welcome", topic: "Start here", position: 0, lastMessageAt: now - 3 * 864e5 },
+        general: { id: "general", name: "general", topic: "Hang out and talk about anything", position: 1, lastMessageAt: now - 6 * min },
+        lfg: { id: "lfg", name: "looking-for-group", topic: "Post what you're playing and find a squad", position: 2, lastMessageAt: now - 18 * min },
+        clips: { id: "clips", name: "clips-and-highlights", topic: "Share your best plays", position: 3, lastMessageAt: now - 2 * 864e5 },
+      } },
+      messages: {
+        "lounge/welcome": [m("w1", "nova", "Welcome to **Loadout Lounge**! 👋\n\nThis is a demo server: Nova, Pixel, Ranger and Echo are sample members, and everything you do here stays in your browser.\n\nTry posting in #general, react to a message, or make a *looking-for-group* post with the gamepad button.", 3 * 1440)],
+        "lounge/general": [
+          m("g1", "ranger", "anyone else stuck on the last boss in Silksong? 💀", 95),
+          m("g2", "pixel", "took me like 40 tries. learn the second phase pattern, it telegraphs the dash", 92, { reactions: { ranger: ["🙏"] } }),
+          m("g3", "ranger", "ok trying again tonight", 90),
+          m("g4", "nova", "Balatro run update: hit 2.1 **million** chips with a flush build 🔥", 41, { reactions: { pixel: ["🔥", "😮"], echo: ["🔥"] } }),
+          m("g5", "pixel", "that's absurd. which jokers?", 40),
+          m("g6", "nova", "Blueprint + Brainstorm copying `Smeared Joker`. it just doesn't stop", 38, { replyTo: "g5" }),
+          m("g7", "echo", "gg nova", 6),
+        ],
+        "lounge/lfg": [
+          m("l1", "pixel", "", 18, { lfg: { game: "Helldivers 2", platform: "PC", slots: 3, note: "Diff 7 bug planet tonight, mic preferred" }, reactions: { nova: ["✋"] } }),
+        ],
+        "lounge/clips": [m("c1", "echo", "clutched a 1v3 in Valorant ranked last night, still shaking 😎", 2 * 1440, { reactions: { nova: ["🔥"], ranger: ["💯"] } })],
+        "dm/me_nova": [m("d1", "nova", "Hey! This is a direct message. Say hi 🙂", 25)],
+      },
+      dms: { me_nova: { id: "me_nova", members: ["me", "nova"], updated: now - 25 * min, lastText: "Hey! This is a direct message. Say hi 🙂", lastAuthor: "nova" } },
+      typing: {},
+    };
+  }
+  let D = store.get(KEY, null) || seed();
+  const listeners = new Map();
+  const on = (topic, fn) => { if (!listeners.has(topic)) listeners.set(topic, new Set()); listeners.get(topic).add(fn); fn(); return () => listeners.get(topic).delete(fn); };
+  const emit = (...topics) => { store.set(KEY, D); topics.forEach(t => (listeners.get(t) || []).forEach(fn => setTimeout(fn, 0))); };
+  const key = w => w.dm ? "dm/" + w.dm : w.sid + "/" + w.cid;
+  const ME = "me";
+  const fresh = id => Object.assign({}, D.users[id], D.users[id] && D.users[id].sample && !D.users[id].offline ? { lastSeen: Date.now() } : {});
+  return {
+    kind: "demo",
+    reset() { try { localStorage.removeItem(KEY); } catch {} location.reload(); },
+    onAuth(cb) { setTimeout(() => cb({ uid: ME, email: null, name: null, photo: null }), 0); return () => {}; },
+    redirectResult: async () => null,
+    watchProfile: (uid, cb) => on("user:" + uid, () => cb(D.users[uid] ? { uid, ...fresh(uid) } : null)),
+    async saveProfile(uid, p) { D.users[uid] = { uid, name: p.name, color: p.color, status: p.status || "online", playing: p.playing || null, photo: null, lastSeen: Date.now(), created: D.users[uid]?.created || Date.now() }; emit("user:" + uid); },
+    async heartbeat(uid, status) { if (D.users[uid]) { D.users[uid].lastSeen = Date.now(); D.users[uid].status = status; emit("user:" + uid); } },
+    watchBlocks: (uid, cb) => on("blocks", () => cb(new Set(D.blocks))),
+    async saveBlocks(uid, set) { D.blocks = [...set]; emit("blocks"); },
+    watchMyServers: (uid, cb) => on("servers", () => cb(Object.values(D.servers).filter(s => D.members[s.id] && D.members[s.id][uid]).sort((a, b) => D.members[a.id][uid].joined - D.members[b.id][uid].joined))),
+    async createServer(uid, s) {
+      const id = "s" + randomCode(6).toLowerCase(), code = randomCode();
+      D.servers[id] = { id, name: s.name, ownerId: uid, icon: s.icon, color: s.color, inviteCode: code, created: Date.now() };
+      D.members[id] = { [uid]: { role: "owner", joined: Date.now() } };
+      D.invites[code] = id;
+      D.channels[id] = {};
+      DEFAULT_CHANNELS.forEach((c, i) => { const cid = "c" + randomCode(6).toLowerCase(); D.channels[id][cid] = { id: cid, name: c.name, topic: c.topic, position: i, lastMessageAt: 0 }; });
+      emit("servers");
+      return id;
+    },
+    async joinServer(uid, code) {
+      const sid = D.invites[code];
+      if (!sid || !D.servers[sid]) throw { code: "bad-invite" };
+      if (!D.members[sid][uid]) D.members[sid][uid] = { role: "member", joined: Date.now() };
+      emit("servers", "members:" + sid);
+      return sid;
+    },
+    async leaveServer(uid, sid) { delete D.members[sid][uid]; emit("servers", "members:" + sid); },
+    async updateServer(sid, p) { Object.assign(D.servers[sid], p); emit("servers"); },
+    async newInvite(sid, old) { const code = randomCode(); delete D.invites[old]; D.invites[code] = sid; D.servers[sid].inviteCode = code; emit("servers"); return code; },
+    async deleteServer(sid) { delete D.servers[sid]; emit("servers"); },
+    watchChannels: (sid, cb) => on("channels:" + sid, () => cb(Object.values(D.channels[sid] || {}).sort((a, b) => a.position - b.position))),
+    async createChannel(sid, c) { const id = "c" + randomCode(6).toLowerCase(); D.channels[sid][id] = { id, name: c.name, topic: c.topic || "", position: c.position, lastMessageAt: 0 }; emit("channels:" + sid); return id; },
+    async updateChannel(sid, cid, p) { Object.assign(D.channels[sid][cid], p); emit("channels:" + sid); },
+    async deleteChannel(sid, cid) { delete D.channels[sid][cid]; emit("channels:" + sid); },
+    watchMembers: (sid, cb) => on("members:" + sid, () => cb(Object.entries(D.members[sid] || {}).map(([uid, m]) => ({ uid, ...m })))),
+    async kick(sid, uid) { delete D.members[sid][uid]; emit("members:" + sid); },
+    async ban(sid, uid) { delete D.members[sid][uid]; emit("members:" + sid); },
+    watchMessages: (w, n, cb) => on("msgs:" + key(w), () => cb((D.messages[key(w)] || []).slice(-n).map(m => ({ ...m })))),
+    async send(w, uid, m) {
+      const k = key(w), msg = { id: "m" + randomCode(10).toLowerCase(), authorId: uid, text: m.text || "", created: Date.now() };
+      if (m.replyTo) msg.replyTo = m.replyTo;
+      if (m.lfg) msg.lfg = m.lfg;
+      (D.messages[k] = D.messages[k] || []).push(msg);
+      if (w.dm) Object.assign(D.dms[w.dm], { updated: Date.now(), lastText: (m.text || "Looking for group: " + m.lfg.game).slice(0, 120), lastAuthor: uid });
+      else D.channels[w.sid][w.cid].lastMessageAt = Date.now();
+      delete D.typing[k + "/" + uid];
+      emit("msgs:" + k, w.dm ? "dms" : "channels:" + w.sid, "typing:" + k);
+    },
+    async edit(w, mid, text) { const m = (D.messages[key(w)] || []).find(x => x.id === mid); if (m) { m.text = text; m.edited = Date.now(); emit("msgs:" + key(w)); } },
+    async remove(w, mid) { D.messages[key(w)] = (D.messages[key(w)] || []).filter(x => x.id !== mid); emit("msgs:" + key(w)); },
+    async setReactions(w, mid, uid, list) {
+      const m = (D.messages[key(w)] || []).find(x => x.id === mid);
+      if (!m) return;
+      m.reactions = m.reactions || {};
+      if (list.length) m.reactions[uid] = list; else delete m.reactions[uid];
+      emit("msgs:" + key(w));
+    },
+    async setTyping(w, uid) { D.typing[key(w) + "/" + uid] = Date.now(); },
+    watchTyping: (w, cb) => on("typing:" + key(w), () => cb([])),
+    watchDMs: (uid, cb) => on("dms", () => cb(Object.values(D.dms).filter(d => d.members.includes(uid)))),
+    async openDM(uid, other) {
+      const members = [uid, other].sort(), id = members.join("_");
+      if (!D.dms[id]) D.dms[id] = { id, members, updated: Date.now(), lastText: "", lastAuthor: uid };
+      emit("dms");
+      return id;
+    },
+    async report() {},
+    sampleIds: Object.keys(SAMPLE),
+  };
+}
+
+/* ===================== App state ===================== */
+const A = {
+  be: null, user: null, me: null,
+  profiles: new Map(), profileSubs: new Map(),
+  servers: [], channels: [], members: [], messages: [], typing: [], dms: [], blocks: new Set(),
+  sid: null, cid: null, dm: null, home: false,
+  limit: 60, replyTo: null, editing: null, sub: {},
+  read: store.get("lg.read", {}), showMembers: store.get("lg.members", true), membersOpen: false, navOpen: false,
+  pendingJoin: null, lastTyping: 0, firstLoad: true, gone: new Set(), allServers: [],
+};
+const where = () => A.dm ? { dm: A.dm } : A.sid && A.cid ? { sid: A.sid, cid: A.cid } : null;
+const placeKey = () => A.dm ? "dm:" + A.dm : A.cid ? "c:" + A.cid : "";
+const curServer = () => A.servers.find(s => s.id === A.sid) || null;
+const isOwner = () => !!curServer() && curServer().ownerId === A.user.uid;
+function profile(uid) { return A.profiles.get(uid) || { uid, name: "Unknown player", color: "#6c7593", status: "offline" }; }
+function presence(p) {
+  if (!p || p.status === "invisible") return "offline";
+  if (Date.now() - ms(p.lastSeen) > ONLINE_MS) return "offline";
+  return p.status === "dnd" ? "dnd" : p.status === "idle" ? "idle" : "online";
+}
+function need(uids) {
+  for (const uid of uids) {
+    if (!uid || A.profileSubs.has(uid)) continue;
+    A.profileSubs.set(uid, A.be.watchProfile(uid, p => { if (p) A.profiles.set(uid, p); else A.profiles.delete(uid); if (uid === A.user?.uid) A.me = p; schedule("all"); }));
+  }
+}
+function avatar(uid, cls = "", withPresence = false, pbg) {
+  const p = profile(uid);
+  const inner = p.photo ? `<img src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : esc(initials(p.name));
+  return `<span class="avatar ${cls}" style="--c:${esc(p.color || "#6c7593")}${pbg ? ";--pbg:" + pbg : ""}" aria-hidden="true">${inner}${withPresence ? `<span class="presence ${presence(p)}"></span>` : ""}</span>`;
+}
+const nameTag = uid => profile(uid).sample ? ' <span class="tag">Sample</span>' : "";
+
+/* ===================== Rendering ===================== */
+const dirty = new Set();
+let raf = 0;
+function schedule(part) { dirty.add(part); if (!raf) raf = requestAnimationFrame(flush); }
+function flush() {
+  raf = 0;
+  const all = dirty.has("all");
+  if (!$("#app")) { dirty.clear(); return; }
+  if (all || dirty.has("rail")) renderRail();
+  if (all || dirty.has("side")) renderSide();
+  if (all || dirty.has("head")) renderHead();
+  if (all || dirty.has("log")) renderLog();
+  if (all || dirty.has("members")) renderMembers();
+  if (all || dirty.has("typing")) renderTyping();
+  if (all || dirty.has("composer")) renderComposer();
+  dirty.clear();
+  updateTitle();
+}
+
+function mountApp() {
+  $("#root").innerHTML = `
+    <div class="app" id="app">
+      ${A.be.kind === "demo" ? `<div class="demo-bar">Demo: the other people here are sample members, and everything stays in this browser. <button type="button" data-act="reset-demo">Start over</button></div>` : ""}
+      <nav class="rail" id="rail" aria-label="Servers"></nav>
+      <aside class="side" id="side"></aside>
+      <main class="chat" id="chat">
+        <header class="chat-head" id="head"></header>
+        <div class="log" id="log" role="log" aria-live="polite" aria-relevant="additions" tabindex="-1"></div>
+        <div class="composer" id="composer"></div>
+      </main>
+      <aside class="members" id="members" aria-label="Members"></aside>
+    </div>`;
+  if (A.be.kind !== "demo") $("#app").style.gridTemplateRows = "minmax(0, 1fr)";
+  schedule("all");
+}
+
+function renderRail() {
+  const dmUnread = A.dms.filter(d => d.lastAuthor !== A.user.uid && d.updated > (A.read["dm:" + d.id] || 0)).length;
+  $("#rail").innerHTML = `
+    <button type="button" class="rail-btn" data-home aria-current="${A.home}" aria-label="Direct messages" title="Direct messages">${ICON.logo}${dmUnread ? `<span class="dot">${dmUnread}</span>` : ""}</button>
+    <div class="rail-sep" role="separator"></div>
+    ${A.servers.map(s => `<button type="button" class="rail-btn server" data-server="${esc(s.id)}" aria-current="${!A.home && s.id === A.sid}" style="--c:${esc(s.color)}" aria-label="${esc(s.name)}" title="${esc(s.name)}">${esc(s.icon)}</button>`).join("")}
+    <button type="button" class="rail-btn add" data-act="create-server" aria-label="Create a server" title="Create a server">+</button>
+    <button type="button" class="rail-btn add" data-act="join-server" aria-label="Join a server with an invite" title="Join a server">${ICON.compass}</button>`;
+  $("#app").classList.toggle("nav-open", A.navOpen);
+}
+
+function renderSide() {
+  const me = A.me || profile(A.user.uid);
+  const pres = presence(me);
+  const statusText = me.playing ? `Playing ${me.playing}` : { online: "Online", idle: "Away", dnd: "Do not disturb", offline: "Invisible" }[pres];
+  let head, list;
+  if (A.home) {
+    head = `<span class="t">Direct messages</span>`;
+    const dms = [...A.dms].sort((a, b) => b.updated - a.updated);
+    need(dms.map(d => d.members.find(u => u !== A.user.uid)));
+    list = `<div class="side-label">Conversations</div>` + (dms.length ? dms.map(d => {
+      const other = d.members.find(u => u !== A.user.uid), p = profile(other);
+      const unread = d.lastAuthor !== A.user.uid && d.updated > (A.read["dm:" + d.id] || 0);
+      return `<button type="button" class="chan dmrow ${unread ? "unread" : ""}" data-dm="${esc(d.id)}" aria-current="${d.id === A.dm}">
+        ${avatar(other, "", true)}<span style="min-width:0"><span class="nm" style="display:block">${esc(p.name)}${nameTag(other)}</span><small>${esc(A.blocks.has(other) ? "Blocked" : d.lastText || "Say hi!")}</small></span></button>`;
+    }).join("") : `<p class="tiny" style="padding:6px 8px">No conversations yet. Open someone's profile in a server and choose <b>Message</b>.</p>`);
+  } else if (curServer()) {
+    const s = curServer();
+    head = `<button type="button" data-act="server-menu" aria-haspopup="menu"><span class="t">${esc(s.name)}</span>${ICON.caret}</button>`;
+    list = `<div class="side-label">Text channels ${isOwner() ? `<button type="button" data-act="create-channel" aria-label="Create a channel" title="Create a channel">+</button>` : ""}</div>` +
+      A.channels.map(c => {
+        const unread = c.id !== A.cid && c.lastMessageAt > (A.read["c:" + c.id] || A.firstSeen || 0);
+        return `<button type="button" class="chan ${unread ? "unread" : ""}" data-channel="${esc(c.id)}" aria-current="${c.id === A.cid}"><span class="hash" aria-hidden="true">#</span><span class="nm">${esc(c.name)}</span></button>`;
+      }).join("");
+  } else {
+    head = `<span class="t">Loadout Gaming</span>`;
+    list = `<p class="tiny" style="padding:10px 8px">Create a server for your squad, or join one with an invite code.</p>`;
+  }
+  $("#side").innerHTML = `
+    <div class="side-head">${head}</div>
+    <div class="side-list">${list}</div>
+    <div class="me">
+      ${avatar(A.user.uid, "", true, "var(--bg0)")}
+      <div style="min-width:0"><b>${esc(me.name || "You")}</b><small style="${me.playing ? "color:var(--gold);font-weight:600" : ""}">${esc(statusText)}</small></div>
+      <button type="button" class="iconbtn" data-act="settings" aria-label="Settings" title="Settings">${ICON.gear}</button>
+    </div>`;
+}
+
+function renderHead() {
+  let title = "", topic = "";
+  if (A.dm) {
+    const d = A.dms.find(x => x.id === A.dm), other = d && d.members.find(u => u !== A.user.uid);
+    title = other ? `<span style="display:flex;gap:8px;align-items:center">${avatar(other, "sm")}${esc(profile(other).name)}</span>` : "Direct message";
+    topic = other && profile(other).playing ? "Playing " + profile(other).playing : "";
+  } else if (A.cid) {
+    const c = A.channels.find(x => x.id === A.cid);
+    title = `<span class="hash" aria-hidden="true">#</span>${esc(c ? c.name : "")}`;
+    topic = c ? c.topic : "";
+  } else title = A.home ? "Direct messages" : "Loadout Gaming";
+  $("#head").innerHTML = `
+    <button type="button" class="iconbtn menu-btn" data-act="nav" aria-label="Open servers and channels">${ICON.menu}</button>
+    <h2>${title}</h2>${topic ? `<span class="topic">${esc(topic)}</span>` : ""}
+    <span class="tools">
+      ${curServer() && !A.home ? `<button type="button" class="iconbtn" data-act="invite" aria-label="Invite people" title="Invite people">${ICON.invite}</button>
+      <button type="button" class="iconbtn" data-act="toggle-members" aria-label="Member list" aria-pressed="${window.innerWidth <= 1100 ? A.membersOpen : A.showMembers}" title="Member list">${ICON.users}</button>` : ""}
+    </span>`;
+  const app = $("#app"), narrow = window.innerWidth <= 1100;
+  const show = (narrow ? A.membersOpen : A.showMembers) && !A.home && !!curServer();
+  app.classList.toggle("no-members", !show);
+  app.classList.toggle("show-members", show);
+  const overlay = narrow && (show || (A.navOpen && window.innerWidth <= 720));
+  let shade = $("#shade");
+  if (overlay && !shade) { shade = document.createElement("button"); shade.type = "button"; shade.id = "shade"; shade.className = "shade"; shade.dataset.act = "close-overlays"; shade.setAttribute("aria-label", "Close panel"); app.appendChild(shade); }
+  else if (!overlay && shade) shade.remove();
+}
+
+function messageNames() { return [...new Set([...A.members.map(m => profile(m.uid).name), ...(A.dm ? (A.dms.find(d => d.id === A.dm)?.members || []).map(u => profile(u).name) : [])])].filter(Boolean).sort((a, b) => b.length - a.length); }
+function renderLog() {
+  const log = $("#log");
+  const w = where();
+  if (!w) {
+    log.innerHTML = A.home
+      ? `<div class="empty"><h3>Your direct messages</h3><p>Pick a conversation on the left, or open someone's profile in a server and choose Message.</p></div>`
+      : `<div class="empty"><h3>Welcome to Loadout Gaming</h3><p>Chat with your squad, find people to play with, and see what everyone's playing.</p><div class="row" style="justify-content:center"><button type="button" class="btn" data-act="create-server">Create a server</button><button type="button" class="btn ghost" data-act="join-server">Join with an invite</button></div></div>`;
+    return;
+  }
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  const prevHeight = log.scrollHeight, prevTop = log.scrollTop;
+  need(A.messages.map(m => m.authorId));
+  const names = messageNames(), myName = (A.me && A.me.name || "").toLowerCase();
+  const byId = new Map(A.messages.map(m => [m.id, m]));
+  let html = "";
+  if (A.messages.length < A.limit) {
+    const c = A.channels.find(x => x.id === A.cid);
+    if (A.dm) { const d = A.dms.find(x => x.id === A.dm), other = d && d.members.find(u => u !== A.user.uid); html += `<div class="log-start">${avatar(other, "lg")}<h3 style="margin-top:10px">${esc(profile(other).name)}</h3><p>This is the start of your conversation with ${esc(profile(other).name)}.</p></div>`; }
+    else html += `<div class="log-start"><div class="big" aria-hidden="true">#</div><h3>Welcome to #${esc(c ? c.name : "")}</h3><p>${esc(c && c.topic ? c.topic : "This is the start of the channel.")}</p></div>`;
+  } else html += `<button type="button" class="btn ghost small older" data-act="older">Load earlier messages</button>`;
+  let prev = null, lastDay = "";
+  for (const m of A.messages) {
+    const day = dayLabel(m.created);
+    if (day !== lastDay) { html += `<div class="day" role="separator">${esc(day)}</div>`; lastDay = day; prev = null; }
+    const cont = prev && prev.authorId === m.authorId && m.created - prev.created < 7 * 60000 && !m.replyTo && !m.lfg && !prev.lfg;
+    html += renderMessage(m, cont, names, myName, byId);
+    prev = m;
+  }
+  log.innerHTML = html;
+  if (A.scrollToEnd || atBottom) log.scrollTop = log.scrollHeight;
+  else if (A.keepScroll) log.scrollTop = prevTop + (log.scrollHeight - prevHeight);
+  else log.scrollTop = prevTop;
+  A.scrollToEnd = false; A.keepScroll = false;
+  if (A.editing) { const t = $("#edit-text"); if (t && document.activeElement !== t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
+  markRead();
+}
+function renderMessage(m, cont, names, myName, byId) {
+  const p = profile(m.authorId), mine = m.authorId === A.user.uid;
+  const blocked = A.blocks.has(m.authorId) && !A.revealed?.has(m.id);
+  const mention = !mine && myName && (new RegExp("@" + myName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\w])", "i").test(m.text || "") || /@(everyone|here)\b/.test(m.text || ""));
+  const reacts = {};
+  for (const [uid, list] of Object.entries(m.reactions || {})) for (const e of list || []) (reacts[e] = reacts[e] || []).push(uid);
+  let body;
+  if (blocked) body = `<div class="blocked-msg">Message from someone you blocked. <button type="button" class="linkbtn" data-reveal="${esc(m.id)}">Show</button></div>`;
+  else if (A.editing === m.id) body = `<div class="edit-box"><textarea id="edit-text" aria-label="Edit message" maxlength="${MAX_LEN}">${esc(m.text)}</textarea><span class="tiny">Enter to save · Esc to cancel</span></div>`;
+  else {
+    const reply = m.replyTo ? byId.get(m.replyTo) : null;
+    body = (m.replyTo ? `<div class="mreply">${reply ? `<b>@${esc(profile(reply.authorId).name)}</b><span>${esc((reply.text || (reply.lfg ? "Looking for group: " + reply.lfg.game : "")).slice(0, 140))}</span>` : `<span>Original message not loaded</span>`}</div>` : "")
+      + (m.text ? `<div class="mtext">${formatText(m.text, names)}${m.edited ? '<span class="edited" title="Edited">(edited)</span>' : ""}</div>` : "")
+      + (m.lfg ? lfgCard(m, reacts) : "")
+      + (Object.keys(reacts).filter(e => e !== "✋" || !m.lfg).length ? `<div class="reacts">${Object.entries(reacts).filter(([e]) => e !== "✋" || !m.lfg).map(([e, uids]) =>
+        `<button type="button" class="react" data-react="${esc(m.id)}" data-emoji="${esc(e)}" aria-pressed="${uids.includes(A.user.uid)}" title="${esc(uids.map(u => profile(u).name).join(", "))}">${esc(e)}<b>${uids.length}</b></button>`).join("")}</div>` : "");
+  }
+  const canDelete = mine || isOwner();
+  const actions = blocked || A.editing === m.id ? "" : `<div class="mactions" role="toolbar" aria-label="Message actions">
+    ${QUICK.slice(0, 3).map(e => `<button type="button" data-react="${esc(m.id)}" data-emoji="${e}" aria-label="React ${e}">${e}</button>`).join("")}
+    <button type="button" data-act="react-more" data-mid="${esc(m.id)}" aria-label="Add reaction">${ICON.smile}</button>
+    <button type="button" data-act="reply" data-mid="${esc(m.id)}" aria-label="Reply">${ICON.reply}</button>
+    ${mine && m.text ? `<button type="button" data-act="edit" data-mid="${esc(m.id)}" aria-label="Edit">${ICON.edit}</button>` : ""}
+    ${canDelete ? `<button type="button" data-act="delete" data-mid="${esc(m.id)}" aria-label="Delete">${ICON.trash}</button>` : ""}
+    <button type="button" data-act="msg-more" data-mid="${esc(m.id)}" aria-label="More">${ICON.more}</button>
+  </div>`;
+  return `<div class="msg ${cont ? "cont" : ""} ${mention ? "mention" : ""}" data-mid="${esc(m.id)}">
+    ${cont ? `<span class="gutter">${timeLabel(m.created)}</span>` : `<span data-user="${esc(m.authorId)}" role="button" tabindex="-1" aria-hidden="true">${avatar(m.authorId)}</span>`}
+    <div style="min-width:0">
+      ${cont ? "" : `<div class="mhead"><button type="button" class="mname" data-user="${esc(m.authorId)}" style="--uc:${esc(p.color)}">${esc(p.name)}</button>${nameTag(m.authorId)}<time datetime="${new Date(m.created).toISOString()}">${esc(stamp(m.created))}</time></div>`}
+      ${body}
+    </div>${actions}
+  </div>`;
+}
+function lfgCard(m, reacts) {
+  const l = m.lfg, joined = (reacts["✋"] || []).filter(u => u !== m.authorId), full = joined.length >= l.slots, mine = m.authorId === A.user.uid, inIt = joined.includes(A.user.uid);
+  need(joined);
+  return `<div class="lfg">
+    <div class="lfg-top"><h4>${esc(l.game)}</h4><span class="tag gold">Looking for group</span></div>
+    <div class="meta">${esc(l.platform || "Any platform")} · ${joined.length}/${l.slots} joined</div>
+    ${l.note ? `<div>${esc(l.note)}</div>` : ""}
+    <div class="slots">${Array.from({ length: l.slots }, (_, i) => joined[i] ? `<span class="slot full" title="${esc(profile(joined[i]).name)}">${avatar(joined[i], "sm")}</span>` : `<span class="slot" aria-hidden="true"></span>`).join("")}</div>
+    <div class="lfg-foot"><span class="tiny">${full ? "Squad full" : `${l.slots - joined.length} spot${l.slots - joined.length === 1 ? "" : "s"} open`}</span>
+      ${mine ? "" : `<button type="button" class="btn small ${inIt ? "ghost" : ""}" data-react="${esc(m.id)}" data-emoji="✋" ${full && !inIt ? "disabled" : ""}>${inIt ? "Leave" : full ? "Full" : "I'm in"}</button>`}</div>
+  </div>`;
+}
+
+function renderMembers() {
+  const el = $("#members");
+  if (A.home || !curServer()) { el.innerHTML = ""; return; }
+  need(A.members.map(m => m.uid));
+  const owner = curServer().ownerId;
+  const rows = A.members.map(m => ({ m, p: profile(m.uid) })).sort((a, b) => a.p.name.localeCompare(b.p.name));
+  const online = rows.filter(r => presence(r.p) !== "offline"), offline = rows.filter(r => presence(r.p) === "offline");
+  const row = ({ m, p }, off) => `<button type="button" class="mem ${off ? "off" : ""}" data-user="${esc(m.uid)}">
+    ${avatar(m.uid, "", true)}
+    <span style="min-width:0"><b style="--uc:${esc(p.color)}"><span>${esc(p.name)}</span>${m.uid === owner ? '<span class="crown" title="Server owner">♛</span>' : ""}${p.sample ? '<span class="tag">Sample</span>' : ""}</b>
+    ${!off && p.playing ? `<small class="playing">Playing ${esc(p.playing)}</small>` : !off && presence(p) !== "online" ? `<small>${presence(p) === "idle" ? "Away" : "Do not disturb"}</small>` : ""}</span></button>`;
+  el.innerHTML = `<div class="side-label">Online — ${online.length}</div>${online.map(r => row(r, false)).join("")}
+    ${offline.length ? `<div class="side-label">Offline — ${offline.length}</div>${offline.map(r => row(r, true)).join("")}` : ""}`;
+}
+
+function renderTyping() {
+  const el = $("#typing");
+  if (!el) return;
+  const now = Date.now();
+  const who = A.typing.filter(t => t.uid !== A.user.uid && now - t.at < 6000 && !A.blocks.has(t.uid)).map(t => profile(t.uid).name);
+  el.innerHTML = who.length ? (who.length > 3 ? "Several people are typing…" : `<b>${who.map(esc).join("</b>, <b>")}</b> ${who.length > 1 ? "are" : "is"} typing…`) : "";
+}
+
+function renderComposer() {
+  const el = $("#composer"), w = where();
+  if (!w) { el.innerHTML = ""; return; }
+  const dmOther = A.dm && (A.dms.find(d => d.id === A.dm) || { members: [] }).members.find(u => u !== A.user.uid);
+  if (dmOther && A.blocks.has(dmOther)) { el.innerHTML = `<p class="tiny" style="padding:12px 4px">You blocked ${esc(profile(dmOther).name)}. <button type="button" class="linkbtn" data-act="unblock" data-uid="${esc(dmOther)}">Unblock</button> to message them.</p>`; return; }
+  const existing = $("#compose-text");
+  const draft = existing ? existing.value : (A.drafts && A.drafts[placeKey()]) || "";
+  const c = A.channels.find(x => x.id === A.cid);
+  const placeholder = A.dm ? `Message @${profile(dmOther).name}` : `Message #${c ? c.name : ""}`;
+  const reply = A.replyTo && A.messages.find(m => m.id === A.replyTo);
+  if (existing && existing.dataset.place === placeKey() && !!$("#reply-bar") === !!reply) { renderTyping(); return; }
+  el.innerHTML = `
+    ${reply ? `<div class="reply-bar" id="reply-bar"><span>Replying to <b>${esc(profile(reply.authorId).name)}</b></span><button type="button" data-act="cancel-reply" aria-label="Cancel reply">×</button></div>` : ""}
+    <div class="box">
+      <button type="button" class="iconbtn" data-act="lfg" aria-label="Post looking-for-group" title="Looking for group">${ICON.pad}</button>
+      <textarea id="compose-text" rows="1" maxlength="${MAX_LEN}" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" data-place="${esc(placeKey())}"></textarea>
+      <button type="button" class="iconbtn" data-act="emoji" aria-label="Add emoji" title="Emoji">${ICON.smile}</button>
+      <button type="button" class="iconbtn send" data-act="send" aria-label="Send">${ICON.send}</button>
+    </div>
+    <div class="typing" id="typing" aria-live="polite"></div>`;
+  const t = $("#compose-text");
+  t.value = draft; autosize(t);
+  if (window.innerWidth > 720 && !$(".modal")) t.focus();
+  renderTyping();
+}
+function autosize(t) { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, window.innerHeight * .4) + "px"; }
+function updateTitle() {
+  const n = A.dms.filter(d => d.lastAuthor !== A.user?.uid && d.updated > (A.read["dm:" + d.id] || 0)).length;
+  document.title = (n ? `(${n}) ` : "") + "Loadout Gaming";
+}
+function markRead() {
+  const k = placeKey();
+  if (!k || document.hidden) return;
+  const last = A.messages.length ? A.messages[A.messages.length - 1].created : Date.now();
+  if ((A.read[k] || 0) < last) { A.read[k] = Math.max(last, Date.now()); store.set("lg.read", A.read); schedule("side"); schedule("rail"); }
+}
+
+/* ===================== Navigation & subscriptions ===================== */
+function unsub(...names) { for (const n of names) { if (A.sub[n]) { A.sub[n](); delete A.sub[n]; } } }
+function saveDraft() { const t = $("#compose-text"); if (t) { A.drafts = A.drafts || {}; A.drafts[t.dataset.place] = t.value; } }
+// Hide a server we just left or lost straight away, even if the server list takes a moment to catch up.
+function forget(sid) { A.gone.add(sid); A.servers = A.servers.filter(s => s.id !== sid); schedule("rail"); }
+function unforget(sid) {
+  if (!A.gone.delete(sid)) return;
+  A.servers = (A.allServers || []).filter(s => !A.gone.has(s.id));
+  schedule("rail");
+}
+function removedFrom(sid) {
+  if (A.sid !== sid) return;
+  toast("You're no longer in that server.");
+  forget(sid);
+  openHome();
+}
+function openServer(sid) {
+  saveDraft();
+  A.home = false; A.dm = null; A.navOpen = window.innerWidth <= 720;
+  if (A.sid !== sid) {
+    unsub("channels", "members", "messages", "typing");
+    A.sid = sid; A.cid = null; A.channels = []; A.members = []; A.messages = [];
+    store.set("lg.last", { sid });
+    A.sub.channels = A.be.watchChannels(sid, list => {
+      A.channels = list;
+      if (!A.cid || !list.some(c => c.id === A.cid)) {
+        const remembered = store.get("lg.chan", {})[sid];
+        const next = list.find(c => c.id === remembered) || list[0];
+        if (next) openChannel(next.id); else { A.cid = null; unsub("messages", "typing"); A.messages = []; }
+      }
+      schedule("side"); schedule("head");
+    });
+    let seenSelf = false;
+    A.sub.members = A.be.watchMembers(sid, list => {
+      const inIt = list.some(m => m.uid === A.user.uid);
+      // Once we've been in the list, dropping out of it means we were kicked or banned. This usually
+      // arrives sooner than the server list catching up.
+      if (seenSelf && !inIt && A.sid === sid) { removedFrom(sid); return; }
+      if (inIt) seenSelf = true;
+      A.members = list;
+      schedule("members"); schedule("log");
+    });
+  }
+  schedule("all");
+}
+function openChannel(cid) {
+  saveDraft();
+  A.cid = cid; A.dm = null; A.replyTo = null; A.editing = null; A.limit = 60; A.scrollToEnd = true; A.navOpen = false; A.membersOpen = false;
+  const remembered = store.get("lg.chan", {}); remembered[A.sid] = cid; store.set("lg.chan", remembered);
+  watchPlace();
+  schedule("all");
+}
+function openHome(dmId) {
+  saveDraft();
+  if (!A.home) { unsub("channels", "members"); A.sid = null; A.cid = null; A.channels = []; A.members = []; }
+  A.home = true; A.dm = dmId || null; A.replyTo = null; A.editing = null; A.limit = 60; A.scrollToEnd = true;
+  A.navOpen = !dmId && window.innerWidth <= 720;
+  store.set("lg.last", { home: true });
+  if (dmId) watchPlace(); else { unsub("messages", "typing"); A.messages = []; }
+  schedule("all");
+}
+function watchPlace() {
+  unsub("messages", "typing");
+  A.messages = []; A.typing = [];
+  const w = where();
+  if (!w) return;
+  A.sub.messages = A.be.watchMessages(w, A.limit, list => {
+    const fresh = list.filter(m => !A.messages.some(x => x.id === m.id));
+    A.messages = list;
+    if (document.hidden && fresh.length && !A.firstMsgs) notifyNew(fresh);
+    A.firstMsgs = false;
+    schedule("log");
+    if (A.replyTo && !list.some(m => m.id === A.replyTo)) { A.replyTo = null; schedule("composer"); }
+  });
+  A.firstMsgs = true;
+  A.sub.typing = A.be.watchTyping(w, list => { A.typing = list; schedule("typing"); });
+}
+function notifyNew(fresh) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const myName = (A.me && A.me.name || "").toLowerCase();
+  for (const m of fresh) {
+    if (m.authorId === A.user.uid || A.blocks.has(m.authorId)) continue;
+    if (A.dm || (myName && (m.text || "").toLowerCase().includes("@" + myName))) {
+      try { new Notification(profile(m.authorId).name, { body: (m.text || "Looking for group").slice(0, 120), tag: m.id }); } catch {}
+    }
+  }
+}
+
+/* ===================== Actions ===================== */
+async function sendMessage() {
+  const t = $("#compose-text"), w = where();
+  if (!t || !w) return;
+  const text = t.value.trim();
+  if (!text) return;
+  if (text.length > MAX_LEN) { toast(`Messages can be up to ${MAX_LEN} characters.`); return; }
+  const replyTo = A.replyTo;
+  t.value = ""; autosize(t); A.replyTo = null; A.drafts && delete A.drafts[placeKey()];
+  if (replyTo) schedule("composer");
+  A.scrollToEnd = true;
+  try { await A.be.send(w, A.user.uid, { text, replyTo }); }
+  catch (e) { t.value = text; autosize(t); toast(errorText(e, "Your message didn't send. Try again.")); }
+}
+async function toggleReaction(mid, emoji) {
+  const m = A.messages.find(x => x.id === mid), w = where();
+  if (!m || !w) return;
+  const mine = [...((m.reactions || {})[A.user.uid] || [])];
+  const i = mine.indexOf(emoji);
+  if (i >= 0) mine.splice(i, 1); else { if (mine.length >= 12) { toast("That's the most reactions you can add."); return; } mine.push(emoji); }
+  try { await A.be.setReactions(w, mid, A.user.uid, mine); } catch (e) { toast(errorText(e, "Couldn't react. Try again.")); }
+}
+async function saveEdit() {
+  const t = $("#edit-text"), w = where(), mid = A.editing;
+  if (!t || !w) return;
+  const text = t.value.trim();
+  const m = A.messages.find(x => x.id === mid);
+  A.editing = null; schedule("log");
+  if (!text) return confirmDelete(mid);
+  if (m && text !== m.text) { try { await A.be.edit(w, mid, text); } catch (e) { toast(errorText(e, "Couldn't save the edit.")); } }
+}
+function confirmDelete(mid, skip) {
+  const w = where();
+  const go = async () => { closeModal(); try { await A.be.remove(w, mid); } catch (e) { toast(errorText(e, "Couldn't delete the message.")); } };
+  if (skip) return go();
+  modal(`<h1>Delete message?</h1><p>This can't be undone.</p><p class="tiny">Tip: hold Shift when you click delete to skip this.</p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn danger" id="ok">Delete</button></div>`);
+  $("#ok").onclick = go;
+}
+function errorText(e, fallback) {
+  const c = e && e.code || "";
+  if (c === "permission-denied") return "You don't have permission to do that here.";
+  if (c === "join-refused") return "You can't join this server. You may have been removed by its owner.";
+  if (c === "bad-invite") return "That invite code doesn't exist. Check it and try again.";
+  if (c === "unavailable") return "You're offline. Check your connection.";
+  return fallback;
+}
+function setTypingSoon() {
+  const w = where();
+  if (!w || Date.now() - A.lastTyping < 4000) return;
+  A.lastTyping = Date.now();
+  A.be.setTyping(w, A.user.uid).catch(() => {});
+}
+
+/* ===================== Modals, menus and popovers ===================== */
+let modalReturn = null;
+function modal(html, opts = {}) {
+  closePop();
+  if (!$(".modal")) modalReturn = document.activeElement;
+  closeModal(true);
+  const m = document.createElement("div");
+  m.className = "modal";
+  m.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-labelledby="modal-title">${opts.noClose ? "" : `<button type="button" class="iconbtn x" data-act="close" aria-label="Close">${ICON.x}</button>`}${html.replace("<h1>", '<h1 id="modal-title">')}</div>`;
+  document.body.appendChild(m);
+  m.addEventListener("mousedown", e => { if (e.target === m && !opts.noClose) closeModal(); });
+  const f = m.querySelector("input, select, textarea, button:not(.x)");
+  if (f) setTimeout(() => f.focus(), 0);
+  return m;
+}
+function closeModal(silent) {
+  $$(".modal").forEach(m => m.remove());
+  if (!silent && modalReturn && document.contains(modalReturn)) modalReturn.focus();
+}
+function pop(html, anchor, cls = "") {
+  closePop();
+  const p = document.createElement("div");
+  p.className = "pop " + cls;
+  p.innerHTML = html;
+  document.body.appendChild(p);
+  const r = anchor.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
+  let left = Math.min(r.left, window.innerWidth - pw - 12), top = r.bottom + 6;
+  if (top + ph > window.innerHeight - 12) top = Math.max(12, r.top - ph - 6);
+  p.style.left = Math.max(12, left) + "px"; p.style.top = top + "px";
+  p._anchor = anchor;
+  const f = p.querySelector("button, input");
+  if (f) f.focus();
+  return p;
+}
+function closePop() { $$(".pop").forEach(p => { const a = p._anchor; p.remove(); if (a && document.contains(a) && document.activeElement === document.body) a.focus(); }); }
+function colorSwatches(current) { return `<div class="swatches" role="radiogroup" aria-label="Color">${COLORS.map(c => `<button type="button" class="swatch" style="--c:${c}" data-color="${c}" aria-pressed="${c === current}" aria-label="Color ${c}"></button>`).join("")}</div>`; }
+function bindSwatches(root) {
+  $$(".swatch", root).forEach(b => b.onclick = () => { $$(".swatch", root).forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); });
+  return () => ($(".swatch[aria-pressed='true']", root) || {}).dataset?.color || COLORS[0];
+}
+const gameList = () => `<datalist id="games">${GAME_NAMES.map(g => `<option value="${esc(g)}"></option>`).join("")}</datalist>`;
+
+function createServerModal() {
+  const m = modal(`<h1>Create a server</h1><p>A home for your squad. You can invite people once it's made.</p>
+    <form id="f" class="field" style="gap:12px">
+      <div class="field"><label for="sname">Server name</label><input id="sname" maxlength="40" required placeholder="${esc((A.me && A.me.name ? A.me.name + "'s" : "My") + " squad")}"></div>
+      <div class="field"><label>Color</label>${colorSwatches(COLORS[0])}</div>
+      <p class="err" id="ferr" role="alert"></p>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn" id="ok">Create</button></div>
+    </form>`);
+  const color = bindSwatches(m);
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    const name = $("#sname").value.trim() || $("#sname").placeholder;
+    if (name.length < 2) { $("#ferr").textContent = "Use at least 2 characters."; return; }
+    $("#ok").disabled = true;
+    let sid;
+    try { sid = await A.be.createServer(A.user.uid, { name, icon: serverIcon(name), color: color() }); }
+    catch (err) { if ($("#ok")) { $("#ok").disabled = false; $("#ferr").textContent = errorText(err, "Couldn't create the server. Try again."); } return; }
+    closeModal(); pendingOpen(sid); toast("Server created. Invite your friends!");
+  };
+}
+function pendingOpen(sid) {
+  if (A.servers.some(s => s.id === sid)) openServer(sid);
+  else A.openWhenReady = sid;
+}
+function parseInvite(v) { const m = String(v).trim().match(/(?:#join-|^)([A-Za-z0-9]{6,16})$/); return m ? m[1].toUpperCase() : null; }
+function joinServerModal(code) {
+  modal(`<h1>Join a server</h1><p>Enter an invite code or paste an invite link from a friend.</p>
+    <form id="f" class="field" style="gap:12px">
+      <div class="field"><label for="code">Invite code or link</label><input id="code" autocomplete="off" value="${esc(code || "")}" placeholder="${A.be.kind === "demo" ? "LOUNGE24" : "e.g. 7KD2M9QX"}"></div>
+      <p class="err" id="ferr" role="alert"></p>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn" id="ok">Join</button></div>
+    </form>`);
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    const c = parseInvite($("#code").value);
+    if (!c) { $("#ferr").textContent = "That doesn't look like an invite code."; return; }
+    $("#ok").disabled = true;
+    let sid;
+    try { sid = await A.be.joinServer(A.user.uid, c); unforget(sid); }
+    catch (err) { if ($("#ok")) { $("#ok").disabled = false; $("#ferr").textContent = errorText(err, "Couldn't join. You may have been removed from this server."); } return; }
+    closeModal(); pendingOpen(sid); toast("You joined the server!");
+  };
+}
+function inviteLink(code) { return A.be.kind === "demo" ? "" : `${location.origin}${location.pathname}#join-${code}`; }
+function inviteModal() {
+  const s = curServer();
+  if (!s) return;
+  const link = inviteLink(s.inviteCode);
+  modal(`<h1>Invite friends to ${esc(s.name)}</h1><p>Share this code. Anyone with it can join, so only send it to people you trust.</p>
+    <div class="code" id="code-box">${esc(s.inviteCode)}</div>
+    <div class="row"><button type="button" class="btn" id="copy-code">Copy code</button>${link ? `<button type="button" class="btn ghost" id="copy-link">Copy invite link</button>` : ""}</div>
+    ${link ? `<p class="tiny" style="overflow-wrap:anywhere">${esc(link)}</p>` : `<p class="tiny">In the demo, invite codes only work in this browser.</p>`}
+    ${isOwner() ? `<p class="tiny">Code leaked? The owner can make a new one in Server settings, which stops the old code working.</p>` : ""}`);
+  $("#copy-code").onclick = () => copyText(s.inviteCode, $("#code-box"));
+  if (link) $("#copy-link").onclick = () => copyText(link);
+}
+function serverMenu(anchor) {
+  const s = curServer();
+  pop(`<div class="menu" role="menu">
+    <button type="button" role="menuitem" data-act="invite">Invite people</button>
+    ${isOwner() ? `<button type="button" role="menuitem" data-act="create-channel">Create channel</button><button type="button" role="menuitem" data-act="server-settings">Server settings</button>` : ""}
+    <hr><button type="button" role="menuitem" class="bad" data-act="${isOwner() ? "delete-server" : "leave-server"}">${isOwner() ? "Delete server" : "Leave server"}</button>
+  </div>`, anchor, "");
+}
+function serverSettingsModal() {
+  const s = curServer();
+  const m = modal(`<h1>Server settings</h1>
+    <form id="f" class="field" style="gap:12px">
+      <div class="field"><label for="sname">Server name</label><input id="sname" maxlength="40" value="${esc(s.name)}"></div>
+      <div class="field"><label for="sicon">Icon (1–2 letters or an emoji)</label><input id="sicon" maxlength="8" value="${esc(s.icon)}"></div>
+      <div class="field"><label>Color</label>${colorSwatches(s.color)}</div>
+      <div class="field"><label>Invite code</label><div class="row between"><span class="code" style="font-size:16px;padding:8px 12px;flex:1">${esc(s.inviteCode)}</span><button type="button" class="btn ghost small" id="newcode">Make a new code</button></div></div>
+      <p class="err" id="ferr" role="alert"></p>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn" id="ok">Save</button></div>
+    </form>`);
+  const color = bindSwatches(m);
+  $("#newcode").onclick = async () => { try { await A.be.newInvite(s.id, s.inviteCode); closeModal(); toast("New invite code made. The old one no longer works."); } catch (e) { $("#ferr").textContent = errorText(e, "Couldn't make a new code."); } };
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    const name = $("#sname").value.trim(), icon = $("#sicon").value.trim() || serverIcon(name);
+    if (name.length < 2) { $("#ferr").textContent = "Use at least 2 characters."; return; }
+    try { await A.be.updateServer(s.id, { name, icon, color: color() }); closeModal(); toast("Saved"); } catch (err) { $("#ferr").textContent = errorText(err, "Couldn't save."); }
+  };
+}
+function confirmModal(title, text, label, fn, typeToConfirm) {
+  modal(`<h1>${esc(title)}</h1><p>${text}</p>
+    ${typeToConfirm ? `<div class="field"><label for="confirm-in">Type <b>${esc(typeToConfirm)}</b> to confirm</label><input id="confirm-in" autocomplete="off"></div>` : ""}
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn danger" id="ok" ${typeToConfirm ? "disabled" : ""}>${esc(label)}</button></div>`);
+  if (typeToConfirm) $("#confirm-in").oninput = e => { $("#ok").disabled = e.target.value.trim() !== typeToConfirm; };
+  $("#ok").onclick = async () => { $("#ok").disabled = true; try { await fn(); closeModal(); } catch (e) { if ($("#ok")) $("#ok").disabled = false; toast(errorText(e, "That didn't work. Try again.")); } };
+}
+function channelModal(existing) {
+  modal(`<h1>${existing ? "Edit channel" : "Create a channel"}</h1>
+    <form id="f" class="field" style="gap:12px">
+      <div class="field"><label for="cname">Channel name</label><input id="cname" maxlength="32" value="${esc(existing ? existing.name : "")}" placeholder="new-channel"></div>
+      <div class="field"><label for="ctopic">Topic (optional)</label><input id="ctopic" maxlength="200" value="${esc(existing ? existing.topic : "")}" placeholder="What's this channel for?"></div>
+      <p class="tiny" id="cprev"></p>
+      <p class="err" id="ferr" role="alert"></p>
+      <div class="row between">${existing ? `<button type="button" class="btn ghost small" id="del" style="color:var(--bad)">Delete channel</button>` : "<span></span>"}
+      <span class="row"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn" id="ok">${existing ? "Save" : "Create"}</button></span></div>
+    </form>`);
+  const prev = () => { $("#cprev").textContent = "#" + (slugChannel($("#cname").value) || "new-channel"); };
+  $("#cname").oninput = prev; prev();
+  if (existing) $("#del").onclick = () => confirmModal("Delete #" + existing.name + "?", "All of its messages will be hidden for everyone. This can't be undone.", "Delete channel", () => A.be.deleteChannel(A.sid, existing.id));
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    const name = slugChannel($("#cname").value), topic = $("#ctopic").value.trim();
+    if (!name) { $("#ferr").textContent = "Give the channel a name."; return; }
+    try {
+      if (existing) await A.be.updateChannel(A.sid, existing.id, { name, topic });
+      else { const id = await A.be.createChannel(A.sid, { name, topic, position: Math.max(-1, ...A.channels.map(c => c.position)) + 1 }); A.cid = null; setTimeout(() => openChannel(id), 50); }
+      closeModal();
+    } catch (err) { $("#ferr").textContent = errorText(err, "Couldn't save the channel."); }
+  };
+}
+function lfgModal() {
+  modal(`<h1>Looking for group</h1><p>Post what you want to play. People can tap <b>I'm in</b> to join your squad.</p>
+    <form id="f" class="field" style="gap:12px">
+      <div class="field"><label for="lgame">Game</label><input id="lgame" list="games" maxlength="80" required value="${esc(A.me && A.me.playing || "")}" placeholder="Pick or type a game">${gameList()}</div>
+      <div class="row" style="align-items:end">
+        <div class="field" style="flex:1"><label for="lplat">Platform</label><select id="lplat">${PLATFORMS.map(p => `<option>${p}</option>`).join("")}</select></div>
+        <div class="field" style="width:120px"><label for="lslots">Players needed</label><input id="lslots" type="number" min="1" max="20" value="3"></div>
+      </div>
+      <div class="field"><label for="lnote">Details (optional)</label><input id="lnote" maxlength="200" placeholder="e.g. ranked, mic on, starting at 8pm"></div>
+      <p class="err" id="ferr" role="alert"></p>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn" id="ok">Post</button></div>
+    </form>`);
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    const game = $("#lgame").value.trim(), slots = Math.round(+$("#lslots").value);
+    if (!game) { $("#ferr").textContent = "Which game?"; return; }
+    if (!(slots >= 1 && slots <= 20)) { $("#ferr").textContent = "Players needed must be between 1 and 20."; return; }
+    $("#ok").disabled = true; A.scrollToEnd = true;
+    try { await A.be.send(where(), A.user.uid, { text: "", lfg: { game, platform: $("#lplat").value, slots, note: $("#lnote").value.trim() } }); closeModal(); }
+    catch (err) { $("#ok").disabled = false; $("#ferr").textContent = errorText(err, "Couldn't post. Try again."); }
+  };
+}
+function emojiPop(anchor, onPick) {
+  const p = pop(`<div class="emoji-pop" role="dialog" aria-label="Emoji">${EMOJI.map(e => `<button type="button" data-pick="${e}" aria-label="${e}">${e}</button>`).join("")}</div>`, anchor);
+  p.addEventListener("click", e => { const b = e.target.closest("[data-pick]"); if (b) { closePop(); onPick(b.dataset.pick); } });
+}
+function profileCard(uid, anchor) {
+  need([uid]);
+  const p = profile(uid), me = uid === A.user.uid, pres = presence(p);
+  const member = A.members.find(m => m.uid === uid);
+  const canMod = !me && isOwner() && member && !A.home;
+  const blocked = A.blocks.has(uid);
+  pop(`<div class="profile-card" role="dialog" aria-label="${esc(p.name)}">
+    <div class="banner" style="--c:${esc(p.color)}"></div>
+    <div class="inner">
+      ${avatar(uid, "lg", true, "var(--bg2)")}
+      <div><h3>${esc(p.name)}${nameTag(uid)}</h3><span class="tiny">${{ online: "Online", idle: "Away", dnd: "Do not disturb", offline: "Offline" }[pres]}${member ? ` · Joined ${new Date(ms(member.joined)).toLocaleDateString([], { month: "short", year: "numeric" })}` : ""}</span></div>
+      ${p.playing ? `<div class="playing">Playing <b>${esc(p.playing)}</b></div>` : ""}
+      <div class="row">
+        ${me ? `<button type="button" class="btn small" data-act="settings">Edit profile</button>` : `<button type="button" class="btn small" data-act="dm" data-uid="${esc(uid)}" ${blocked ? "disabled" : ""}>Message</button>
+        <button type="button" class="btn ghost small" data-act="${blocked ? "unblock" : "block"}" data-uid="${esc(uid)}">${blocked ? "Unblock" : "Block"}</button>`}
+      </div>
+      ${canMod ? `<div class="row"><button type="button" class="btn ghost small" data-act="kick" data-uid="${esc(uid)}" style="color:var(--bad)">Kick</button><button type="button" class="btn ghost small" data-act="ban" data-uid="${esc(uid)}" style="color:var(--bad)">Ban</button></div>` : ""}
+    </div></div>`, anchor);
+}
+function messageMenu(mid, anchor) {
+  const m = A.messages.find(x => x.id === mid);
+  if (!m) return;
+  const mine = m.authorId === A.user.uid;
+  pop(`<div class="menu" role="menu">
+    <button type="button" role="menuitem" data-act="reply" data-mid="${esc(mid)}">Reply</button>
+    ${m.text ? `<button type="button" role="menuitem" data-act="copy" data-mid="${esc(mid)}">Copy text</button>` : ""}
+    ${mine && m.text ? `<button type="button" role="menuitem" data-act="edit" data-mid="${esc(mid)}">Edit</button>` : ""}
+    ${!mine ? `<hr><button type="button" role="menuitem" data-act="report" data-mid="${esc(mid)}">Report message</button><button type="button" role="menuitem" class="bad" data-act="block" data-uid="${esc(m.authorId)}">Block ${esc(profile(m.authorId).name)}</button>` : ""}
+    ${mine || isOwner() ? `<hr><button type="button" role="menuitem" class="bad" data-act="delete" data-mid="${esc(mid)}">Delete message</button>` : ""}
+  </div>`, anchor);
+}
+function reportModal(mid) {
+  const m = A.messages.find(x => x.id === mid);
+  if (!m) return;
+  modal(`<h1>Report message</h1><p>Reports go to the people who run Loadout Gaming. ${isOwner() ? "" : "The server owner can also delete messages."}</p>
+    <form id="f" class="field" style="gap:12px">
+      <div class="field"><label for="rwhy">What's wrong?</label><select id="rwhy"><option>Harassment or bullying</option><option>Hate speech</option><option>Spam or scam</option><option>Sexual content</option><option>Threats or violence</option><option>Cheating or selling accounts</option><option>Something else</option></select></div>
+      <div class="field"><label for="rmore">Anything to add? (optional)</label><textarea id="rmore" maxlength="400"></textarea></div>
+      <label class="row tiny"><input type="checkbox" id="rblock" checked> Also block ${esc(profile(m.authorId).name)}</label>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn danger" id="ok">Send report</button></div>
+    </form>`);
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    const w = where();
+    try {
+      await A.be.report({ reporter: A.user.uid, where: w.dm ? "g_dms/" + w.dm : `g_servers/${w.sid}/channels/${w.cid}`, messageId: mid, authorId: m.authorId, text: (m.text || (m.lfg ? "LFG: " + m.lfg.game : "")).slice(0, 2000), reason: ($("#rwhy").value + ($("#rmore").value.trim() ? ": " + $("#rmore").value.trim() : "")).slice(0, 500) });
+      if ($("#rblock").checked) await setBlocked(m.authorId, true);
+      closeModal(); toast("Thanks. Your report was sent.");
+    } catch (err) { toast(errorText(err, "Couldn't send the report.")); }
+  };
+}
+async function setBlocked(uid, on) {
+  const next = new Set(A.blocks);
+  if (on) next.add(uid); else next.delete(uid);
+  await A.be.saveBlocks(A.user.uid, next);
+  A.blocks = next; schedule("all");
+  toast(on ? `Blocked ${profile(uid).name}. You won't see their messages.` : `Unblocked ${profile(uid).name}.`);
+}
+function settingsModal() {
+  const me = A.me || {};
+  const theme = store.get("lg.theme", "system");
+  const canNotify = A.be.kind !== "demo" && "Notification" in window && Notification.permission !== "denied";
+  const m = modal(`<h1>Settings</h1>
+    <form id="f" class="field" style="gap:12px">
+      <div class="field"><label for="pname">Display name</label><input id="pname" maxlength="32" value="${esc(me.name || "")}"></div>
+      <div class="field"><label>Color</label>${colorSwatches(me.color || COLORS[0])}</div>
+      <div class="field"><label for="pstatus">Status</label><select id="pstatus">${[["online", "Online"], ["idle", "Away"], ["dnd", "Do not disturb"], ["invisible", "Invisible (appear offline)"]].map(([v, l]) => `<option value="${v}" ${me.status === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="field"><label for="pplay">Now playing (optional)</label><input id="pplay" list="games" maxlength="80" value="${esc(me.playing || "")}" placeholder="What are you playing?">${gameList()}</div>
+      <div class="field"><label for="ptheme">Theme</label><select id="ptheme">${[["system", "Match my device"], ["dark", "Dark"], ["light", "Light"]].map(([v, l]) => `<option value="${v}" ${theme === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      ${canNotify ? `<button type="button" class="btn ghost small" id="notify" style="justify-self:start">${Notification.permission === "granted" ? "Desktop notifications are on" : "Turn on desktop notifications"}</button>` : ""}
+      ${A.blocks.size ? `<div class="field"><label>Blocked</label>${[...A.blocks].map(uid => `<div class="row between"><span>${esc(profile(uid).name)}</span><button type="button" class="btn ghost small" data-act="unblock" data-uid="${esc(uid)}">Unblock</button></div>`).join("")}</div>` : ""}
+      <p class="err" id="ferr" role="alert"></p>
+      <div class="row between">${A.be.kind === "demo" ? `<button type="button" class="btn ghost small" data-act="reset-demo">Reset demo</button>` : `<button type="button" class="btn ghost small" data-act="signout">Sign out</button>`}
+        <span class="row"><button type="button" class="btn ghost" data-act="close">Cancel</button><button class="btn" id="ok">Save</button></span></div>
+      ${A.be.kind !== "demo" ? `<p class="tiny"><a href="../terms.html" target="_blank" rel="noopener">Terms</a> · <a href="../privacy.html" target="_blank" rel="noopener">Privacy</a></p>` : ""}
+    </form>`);
+  const color = bindSwatches(m);
+  if (canNotify) $("#notify").onclick = () => Notification.requestPermission().then(p => { toast(p === "granted" ? "Notifications on for DMs and mentions." : "Notifications are off."); closeModal(); });
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    const name = $("#pname").value.trim();
+    if (name.length < 2) { $("#ferr").textContent = "Use at least 2 characters."; return; }
+    applyTheme($("#ptheme").value);
+    try { await A.be.saveProfile(A.user.uid, { ...me, name, color: color(), status: $("#pstatus").value, playing: $("#pplay").value.trim() || null }); closeModal(); toast("Saved"); }
+    catch (err) { $("#ferr").textContent = errorText(err, "Couldn't save your profile."); }
+  };
+}
+function applyTheme(t) {
+  store.set("lg.theme", t);
+  if (t === "system") { if (A.themeSet) document.documentElement.removeAttribute("data-theme"); }
+  else { document.documentElement.setAttribute("data-theme", t); A.themeSet = true; }
+}
+
+/* ===================== Events ===================== */
+document.addEventListener("click", async e => {
+  const t = e.target;
+  if (t.closest(".pop") === null && !t.closest("[data-act='server-menu'],[data-act='msg-more'],[data-act='react-more'],[data-act='emoji']")) closePop();
+  const act = t.closest("[data-act]");
+  const a = act && act.dataset.act;
+  if (t.closest("[data-home]")) { openHome(A.dm && A.home ? A.dm : (store.get("lg.lastdm", null) && A.dms.some(d => d.id === store.get("lg.lastdm")) ? store.get("lg.lastdm") : null)); return; }
+  const sv = t.closest("[data-server]"); if (sv) { openServer(sv.dataset.server); return; }
+  const ch = t.closest("[data-channel]"); if (ch) { openChannel(ch.dataset.channel); return; }
+  const dm = t.closest("[data-dm]"); if (dm) { store.set("lg.lastdm", dm.dataset.dm); openHome(dm.dataset.dm); A.navOpen = false; return; }
+  const rx = t.closest("[data-react]"); if (rx && !rx.disabled) { toggleReaction(rx.dataset.react, rx.dataset.emoji); return; }
+  const rv = t.closest("[data-reveal]"); if (rv) { (A.revealed = A.revealed || new Set()).add(rv.dataset.reveal); schedule("log"); return; }
+  const sp = t.closest(".spoiler"); if (sp) { sp.classList.add("shown"); return; }
+  const u = t.closest("[data-user]"); if (u && !a) { profileCard(u.dataset.user, u); return; }
+  if (!a) return;
+  const mid = act.dataset.mid, uid = act.dataset.uid;
+  switch (a) {
+    case "close": closeModal(); break;
+    case "nav": A.navOpen = !A.navOpen; schedule("rail"); schedule("head"); break;
+    case "create-server": closePop(); createServerModal(); break;
+    case "join-server": closePop(); joinServerModal(); break;
+    case "invite": closePop(); inviteModal(); break;
+    case "server-menu": serverMenu(act); break;
+    case "server-settings": closePop(); serverSettingsModal(); break;
+    case "create-channel": closePop(); channelModal(); break;
+    case "leave-server": closePop(); confirmModal("Leave " + curServer().name + "?", "You'll need a new invite to come back.", "Leave server", async () => { const sid = A.sid; unsub("members"); await A.be.leaveServer(A.user.uid, sid); forget(sid); openHome(); }); break;
+    case "delete-server": closePop(); { const s = curServer(); confirmModal("Delete " + s.name + "?", "Everyone loses access to the server and its channels. This can't be undone.", "Delete server", async () => { unsub("members"); await A.be.deleteServer(s.id, s.inviteCode); forget(s.id); openHome(); }, s.name); } break;
+    case "toggle-members":
+      if (window.innerWidth <= 1100) A.membersOpen = !A.membersOpen; else { A.showMembers = !A.showMembers; store.set("lg.members", A.showMembers); }
+      schedule("head"); schedule("members"); break;
+    case "close-overlays": A.membersOpen = false; A.navOpen = false; schedule("rail"); schedule("head"); break;
+    case "settings": closePop(); settingsModal(); break;
+    case "signout": closeModal(); await A.be.signOut(); break;
+    case "reset-demo": A.be.reset(); break;
+    case "send": sendMessage(); break;
+    case "lfg": lfgModal(); break;
+    case "emoji": emojiPop(act, e2 => { const ta = $("#compose-text"); if (!ta) return; const p0 = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, p0) + e2 + ta.value.slice(ta.selectionEnd ?? p0); ta.focus(); ta.selectionStart = ta.selectionEnd = p0 + e2.length; autosize(ta); }); break;
+    case "react-more": emojiPop(act, e2 => toggleReaction(mid, e2)); break;
+    case "msg-more": messageMenu(mid, act); break;
+    case "reply": closePop(); A.replyTo = mid; A.editing = null; schedule("composer"); setTimeout(() => $("#compose-text") && $("#compose-text").focus(), 30); break;
+    case "cancel-reply": A.replyTo = null; schedule("composer"); break;
+    case "edit": closePop(); A.editing = mid; schedule("log"); break;
+    case "delete": closePop(); confirmDelete(mid, e.shiftKey); break;
+    case "copy": closePop(); { const m = A.messages.find(x => x.id === mid); if (m) copyText(m.text); } break;
+    case "report": closePop(); reportModal(mid); break;
+    case "older": A.limit += 60; A.keepScroll = true; watchPlace(); A.keepScroll = true; break;
+    case "dm": closePop(); try { const id = await A.be.openDM(A.user.uid, uid); store.set("lg.lastdm", id); openHome(id); } catch (err) { toast(errorText(err, "Couldn't open the conversation.")); } break;
+    case "block": closePop(); confirmModal(`Block ${profile(uid).name}?`, "You won't see their messages, and they can't direct message you through Loadout Gaming on your side. They won't be told.", "Block", () => setBlocked(uid, true)); break;
+    case "unblock": closePop(); setBlocked(uid, false).then(() => $(".modal") && settingsModal()); break;
+    case "kick": closePop(); confirmModal(`Kick ${profile(uid).name}?`, "They can come back if they get a new invite.", "Kick", () => A.be.kick(A.sid, uid)); break;
+    case "ban": closePop(); confirmModal(`Ban ${profile(uid).name}?`, "They'll be removed and can't rejoin, even with an invite.", "Ban", () => A.be.ban(A.sid, uid, A.user.uid)); break;
+  }
+});
+document.addEventListener("contextmenu", e => {
+  const msg = e.target.closest(".msg[data-mid]");
+  if (msg && !e.target.closest("a, textarea")) { e.preventDefault(); messageMenu(msg.dataset.mid, msg.querySelector(".mactions [data-act='msg-more']") || msg); }
+});
+document.addEventListener("keydown", e => {
+  const t = e.target;
+  if (t.id === "compose-text") {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMessage(); return; }
+    if (e.key === "ArrowUp" && !t.value) {
+      const last = [...A.messages].reverse().find(m => m.authorId === A.user.uid && m.text);
+      if (last) { e.preventDefault(); A.editing = last.id; schedule("log"); }
+      return;
+    }
+    if (e.key === "Escape" && A.replyTo) { A.replyTo = null; schedule("composer"); return; }
+  }
+  if (t.id === "edit-text") {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); saveEdit(); }
+    if (e.key === "Escape") { e.preventDefault(); A.editing = null; schedule("log"); setTimeout(() => $("#compose-text") && $("#compose-text").focus(), 30); }
+    return;
+  }
+  if (e.key === "Enter" && t.classList.contains("spoiler")) t.classList.add("shown");
+  if (e.key === "Escape") { if ($(".pop")) closePop(); else if ($(".modal [data-act='close']")) closeModal(); else if (A.navOpen || A.membersOpen) { A.navOpen = false; A.membersOpen = false; schedule("rail"); schedule("head"); } }
+  if (e.key === "Tab" && $(".modal")) {
+    const f = $$(".modal button:not([disabled]), .modal input, .modal select, .modal textarea, .modal a[href]");
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "compose-text") { autosize(e.target); if (e.target.value.trim()) setTypingSoon(); }
+});
+window.addEventListener("resize", () => { if ($("#app")) schedule("head"); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { markRead(); heartbeat(); } });
+window.addEventListener("hashchange", checkJoinHash);
+function checkJoinHash() {
+  const m = location.hash.match(/^#join-([A-Za-z0-9]{6,16})$/);
+  if (!m) return;
+  try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+  if (A.user && A.me) joinServerModal(m[1].toUpperCase()); else A.pendingJoin = m[1].toUpperCase();
+}
+
+/* ===================== Presence ===================== */
+let hbTimer = 0;
+function heartbeat() {
+  if (!A.user || !A.me || document.hidden) return;
+  A.be.heartbeat(A.user.uid, A.me.status || "online").catch(() => {});
+}
+setInterval(() => { heartbeat(); if (A.typing.length) schedule("typing"); }, 60000);
+setInterval(() => { if (A.typing.length) schedule("typing"); }, 2500);
+setInterval(() => schedule("members"), 30000);
+
+/* ===================== Sign-in and first-time setup ===================== */
+const AUTH_ERRORS = {
+  "auth/invalid-credential": "That email and password don't match.", "auth/wrong-password": "That email and password don't match.",
+  "auth/user-not-found": "There's no account with that email.", "auth/email-already-in-use": "There's already an account with that email. Sign in instead.",
+  "auth/invalid-email": "That doesn't look like an email address.", "auth/weak-password": "Use a password with at least 6 characters.",
+  "auth/too-many-requests": "Too many attempts. Wait a few minutes and try again.", "auth/network-request-failed": "You seem to be offline.",
+  "auth/unauthorized-domain": "This website's address isn't on Firebase's authorized domains list yet.",
+};
+function signInScreen() {
+  let mode = "signin";
+  $("#root").innerHTML = `<div class="screen"><div class="card">
+    <div class="brand"><span class="logo">${ICON.logo}</span><span>Loadout <small>Gaming</small></span></div>
+    <h1 id="stitle">Chat with your squad</h1>
+    <p>Servers, channels, direct messages and looking-for-group posts. Uses your Loadout account.</p>
+    <button type="button" class="btn ghost wide" id="g">${ICON.google} Continue with Google</button>
+    <div class="or">or</div>
+    <form id="f" class="field" style="gap:8px" novalidate>
+      <label for="em" class="label">Email</label><input id="em" class="input" type="email" autocomplete="email" required>
+      <label for="pw" class="label">Password</label><input id="pw" class="input" type="password" autocomplete="current-password" minlength="6" required>
+      <p class="err" id="err" role="alert"></p>
+      <button class="btn wide" id="go">Sign in</button>
+    </form>
+    <div class="row between"><button type="button" class="linkbtn" id="toggle">New here? Create an account</button><button type="button" class="linkbtn" id="forgot">Forgot password?</button></div>
+    <p class="tiny">You must be 13 or older. By continuing you agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+  </div></div>`;
+  const err = m => { $("#err").textContent = m; };
+  const fail = e => { if (e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request")) return; err(AUTH_ERRORS[e && e.code] || "Sign-in didn't work. Please try again."); };
+  $("#g").onclick = () => { err(""); A.be.google().catch(fail); };
+  $("#toggle").onclick = () => {
+    mode = mode === "signin" ? "signup" : "signin";
+    $("#go").textContent = mode === "signup" ? "Create account" : "Sign in";
+    $("#stitle").textContent = mode === "signup" ? "Create your account" : "Chat with your squad";
+    $("#toggle").textContent = mode === "signup" ? "Already have an account? Sign in" : "New here? Create an account";
+    $("#pw").autocomplete = mode === "signup" ? "new-password" : "current-password";
+    $("#forgot").hidden = mode === "signup"; err("");
+  };
+  $("#forgot").onclick = async () => {
+    const em = $("#em").value.trim();
+    if (!em) return err("Enter your email first, then choose Forgot password.");
+    try { await A.be.reset(em); } catch (e) { if (e.code !== "auth/user-not-found") return fail(e); }
+    err(""); toast("If there's an account for that email, a reset link is on its way.");
+  };
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    const em = $("#em").value.trim(), pw = $("#pw").value;
+    if (!em || !pw) return err("Enter your email and a password.");
+    $("#go").disabled = true;
+    try { mode === "signup" ? await A.be.emailSignUp(em, pw) : await A.be.emailSignIn(em, pw); } catch (x) { fail(x); }
+    if ($("#go")) $("#go").disabled = false; // the screen changes once you're signed in
+  };
+}
+function onboardScreen() {
+  const suggestion = (A.user.name || (A.user.email || "").split("@")[0] || "").replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 32);
+  $("#root").innerHTML = `<div class="screen"><div class="card">
+    <div class="brand"><span class="logo">${ICON.logo}</span><span>Loadout <small>Gaming</small></span></div>
+    <h1>Pick your player name</h1><p>This is what people see in chat. You can change it later.</p>
+    <form id="f" class="field" style="gap:12px">
+      <div class="field"><label for="pname">Player name</label><input id="pname" maxlength="32" value="${esc(suggestion.length >= 2 ? suggestion : "")}" placeholder="e.g. NightOwl"></div>
+      <div class="field"><label>Color</label>${colorSwatches(COLORS[Math.floor(Math.random() * COLORS.length)])}</div>
+      <div class="field"><label for="pplay">What are you playing? (optional)</label><input id="pplay" list="games" maxlength="80" placeholder="Pick or type a game">${gameList()}</div>
+      <p class="err" id="ferr" role="alert"></p>
+      <button class="btn wide" id="ok">Let's go</button>
+      ${A.be.kind !== "demo" ? `<button type="button" class="linkbtn" data-act="signout">Use a different account</button>` : ""}
+    </form></div></div>`;
+  const color = bindSwatches($("#root"));
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    const name = $("#pname").value.trim();
+    if (name.length < 2) { $("#ferr").textContent = "Use at least 2 characters."; return; }
+    $("#ok").disabled = true;
+    try { await A.be.saveProfile(A.user.uid, { name, color: color(), status: "online", playing: $("#pplay").value.trim() || null, photo: A.user.photo || null }); }
+    catch (err) { $("#ok").disabled = false; $("#ferr").textContent = errorText(err, "Couldn't save. Try again."); }
+  };
+}
+
+/* ===================== Start ===================== */
+function resetSession() {
+  Object.keys(A.sub).forEach(k => unsub(k));
+  A.profileSubs.forEach(u => u()); A.profileSubs.clear(); A.profiles.clear();
+  Object.assign(A, { me: null, servers: [], channels: [], members: [], messages: [], typing: [], dms: [], blocks: new Set(), sid: null, cid: null, dm: null, home: false, started: false });
+}
+function startMain() {
+  if (A.started) return;
+  A.started = true;
+  A.firstSeen = Date.now() - 864e5;
+  mountApp();
+  A.sub.servers = A.be.watchMyServers(A.user.uid, list => {
+    const had = new Set(A.servers.map(s => s.id));
+    A.allServers = list;
+    list = list.filter(s => !A.gone.has(s.id));
+    A.servers = list;
+    if (A.openWhenReady && list.some(s => s.id === A.openWhenReady)) { const sid = A.openWhenReady; A.openWhenReady = null; openServer(sid); }
+    else if (A.sid && !list.some(s => s.id === A.sid) && had.has(A.sid)) removedFrom(A.sid);
+    else if (A.firstLoad) {
+      A.firstLoad = false;
+      const last = store.get("lg.last", {});
+      if (last.sid && list.some(s => s.id === last.sid)) openServer(last.sid);
+      else if (last.home) openHome();
+      else if (list.length) openServer(list[0].id);
+      else openHome();
+    }
+    schedule("rail"); schedule("side"); schedule("head"); schedule("members");
+  });
+  A.sub.dms = A.be.watchDMs(A.user.uid, list => {
+    const before = new Map(A.dms.map(d => [d.id, d.updated]));
+    A.dms = list;
+    need(list.flatMap(d => d.members));
+    if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+      for (const d of list) if (d.lastAuthor !== A.user.uid && before.has(d.id) && d.updated > before.get(d.id) && d.id !== A.dm && !A.blocks.has(d.lastAuthor)) {
+        try { new Notification(profile(d.lastAuthor).name, { body: d.lastText, tag: d.id }); } catch {}
+      }
+    }
+    schedule("rail"); schedule("side"); schedule("head");
+  });
+  A.sub.blocks = A.be.watchBlocks(A.user.uid, set => { A.blocks = set; schedule("all"); });
+  heartbeat();
+  if (A.pendingJoin) { const c = A.pendingJoin; A.pendingJoin = null; setTimeout(() => joinServerModal(c), 200); }
+}
+async function boot() {
+  const theme = store.get("lg.theme", "system");
+  if (theme !== "system") applyTheme(theme);
+  checkJoinHash();
+  const ready = CFG && CFG.firebase && CFG.firebase.apiKey && !/^YOUR_/.test(CFG.firebase.apiKey);
+  try { A.be = ready ? await firebaseBackend(CFG) : demoBackend(); }
+  catch { $("#root").innerHTML = `<div class="screen"><div class="card"><h1>Couldn't connect</h1><p>Check your internet connection and reload the page.</p><button type="button" class="btn" onclick="location.reload()">Reload</button></div></div>`; return; }
+  if (A.be.kind === "firebase") A.be.redirectResult().catch(() => {});
+  A.be.onAuth(user => {
+    resetSession();
+    A.user = user;
+    if (!user) { signInScreen(); return; }
+    $("#root").innerHTML = `<div class="loading">Loading your servers…</div>`;
+    let gotProfile = false;
+    A.profileSubs.set(user.uid, A.be.watchProfile(user.uid, p => {
+      if (A.user !== user) return;
+      if (p) A.profiles.set(user.uid, p);
+      A.me = p;
+      if (!p) { if (!gotProfile) onboardScreen(); gotProfile = true; return; }
+      gotProfile = true;
+      if (!A.started) startMain(); else schedule("all");
+    }));
+  });
+}
+boot();
+</script>

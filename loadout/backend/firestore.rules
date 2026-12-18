@@ -9,6 +9,8 @@ service cloud.firestore {
       return exists(path) && get(path).data.get('pro', false) == true;
     }
 
+    // ===================== Loadout =====================
+
     // Subscription status. Written only by the Stripe webhook (Admin SDK), so nobody can give themselves Pro.
     match /customers/{uid} {
       allow read: if isOwner(uid);
@@ -23,6 +25,212 @@ service cloud.firestore {
         && request.resource.data.library is map
         && request.resource.data.ratings is map;
       allow delete: if isOwner(uid);
+    }
+
+    // ===================== Loadout Gaming (chat) =====================
+    // Collections start with g_. Every rule requires a signed-in user.
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function me() {
+      return request.auth.uid;
+    }
+    function serverPath(sid) {
+      return /databases/$(database)/documents/g_servers/$(sid);
+    }
+    function isMember(sid) {
+      return exists(/databases/$(database)/documents/g_servers/$(sid)/members/$(request.auth.uid));
+    }
+    function ownsServer(sid) {
+      return get(serverPath(sid)).data.ownerId == request.auth.uid;
+    }
+    function ownsServerAfter(sid) {
+      return getAfter(serverPath(sid)).data.ownerId == request.auth.uid;
+    }
+    function isBanned(sid) {
+      return exists(/databases/$(database)/documents/g_servers/$(sid)/bans/$(request.auth.uid));
+    }
+    function shortText(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+    function optionalShortText(d, key, max) {
+      return !(key in d) || d[key] == null || shortText(d[key], 0, max);
+    }
+
+    // Messages: the same shape in server channels and in direct messages.
+    function validLfg(l) {
+      return l is map && l.keys().hasOnly(['game', 'platform', 'slots', 'note'])
+        && shortText(l.game, 1, 80) && shortText(l.platform, 0, 30) && shortText(l.note, 0, 200)
+        && l.slots is int && l.slots >= 1 && l.slots <= 20;
+    }
+    function validNewMessage() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['authorId', 'text', 'created', 'replyTo', 'lfg', 'reactions'])
+        && d.authorId == me()
+        && shortText(d.text, 0, 2000)
+        && (d.text.size() > 0 || ('lfg' in d && d.lfg != null))
+        && d.created == request.time
+        && optionalShortText(d, 'replyTo', 64)
+        && (!('lfg' in d) || d.lfg == null || validLfg(d.lfg))
+        && (!('reactions' in d) || d.reactions.size() == 0);
+    }
+    function validEdit() {
+      return resource.data.authorId == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited'])
+        && shortText(request.resource.data.text, 1, 2000)
+        && request.resource.data.edited == request.time;
+    }
+    // Anyone who can see a message can change their own reactions on it, and only their own.
+    function validReaction() {
+      let before = resource.data.get('reactions', {});
+      let after = request.resource.data.get('reactions', {});
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+        && after.diff(before).affectedKeys().hasOnly([me()])
+        && (!(me() in after) || (after[me()] is list && after[me()].size() <= 12));
+    }
+
+    // Public profile: name, color, status and what you're playing. Visible to signed-in users, written by you.
+    match /g_users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['name', 'color', 'status', 'playing', 'photo', 'lastSeen', 'created'])
+        && shortText(request.resource.data.name, 2, 32)
+        && request.resource.data.color is string && request.resource.data.color.matches('#[0-9a-fA-F]{6}')
+        && request.resource.data.status in ['online', 'idle', 'dnd', 'invisible']
+        && optionalShortText(request.resource.data, 'playing', 80)
+        && (!('photo' in request.resource.data) || request.resource.data.photo == null
+            || (shortText(request.resource.data.photo, 9, 600) && request.resource.data.photo.matches('https://.*')))
+        && request.resource.data.lastSeen == request.time;
+      allow delete: if false;
+
+      // Private settings, such as who you've blocked.
+      match /private/{doc} {
+        allow read, write: if isOwner(uid);
+      }
+    }
+
+    // Lets the app list the servers you're in (a collection group query on your own member records).
+    match /{path=**}/members/{uid} {
+      allow read: if signedIn() && resource.data.uid == me();
+    }
+
+    match /g_servers/{sid} {
+      allow read: if signedIn() && isMember(sid);
+      allow create: if signedIn() && request.resource.data.ownerId == me()
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'icon', 'color', 'inviteCode', 'created'])
+        && shortText(request.resource.data.name, 2, 40) && shortText(request.resource.data.icon, 1, 8)
+        && request.resource.data.color.matches('#[0-9a-fA-F]{6}') && shortText(request.resource.data.inviteCode, 6, 16);
+      allow update: if signedIn() && resource.data.ownerId == me() && request.resource.data.ownerId == me()
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'icon', 'color', 'inviteCode', 'created'])
+        && shortText(request.resource.data.name, 2, 40) && shortText(request.resource.data.icon, 1, 8)
+        && request.resource.data.color.matches('#[0-9a-fA-F]{6}') && shortText(request.resource.data.inviteCode, 6, 16);
+      allow delete: if signedIn() && resource.data.ownerId == me();
+
+      match /members/{uid} {
+        allow read: if signedIn() && isMember(sid);
+        allow create: if isOwner(uid) && !isBanned(sid)
+          && request.resource.data.keys().hasOnly(['uid', 'role', 'invite', 'joined'])
+          && request.resource.data.uid == uid
+          && request.resource.data.joined == request.time
+          && (
+            // The owner adding themselves while creating the server
+            (request.resource.data.role == 'owner' && ownsServerAfter(sid))
+            // Anyone joining with a valid invite code for this server
+            || (request.resource.data.role == 'member' && request.resource.data.invite is string
+                && exists(/databases/$(database)/documents/g_invites/$(request.resource.data.invite))
+                && get(/databases/$(database)/documents/g_invites/$(request.resource.data.invite)).data.serverId == sid)
+          );
+        allow update: if false;
+        // Leave a server yourself, or be removed by its owner
+        allow delete: if signedIn() && (uid == me() || ownsServer(sid));
+      }
+
+      match /bans/{uid} {
+        allow read: if signedIn() && ownsServer(sid);
+        allow create: if signedIn() && ownsServer(sid) && uid != me() && request.resource.data.keys().hasOnly(['by', 'at'])
+          && request.resource.data.by == me() && request.resource.data.at == request.time;
+        allow delete: if signedIn() && ownsServer(sid);
+      }
+
+      match /channels/{cid} {
+        allow read: if signedIn() && isMember(sid);
+        allow create: if signedIn() && ownsServerAfter(sid)
+          && request.resource.data.keys().hasOnly(['name', 'topic', 'position', 'created', 'lastMessageAt'])
+          && shortText(request.resource.data.name, 1, 32) && request.resource.data.name.matches('[a-z0-9_-]+')
+          && shortText(request.resource.data.topic, 0, 200) && request.resource.data.position is int;
+        // The owner edits a channel; any member bumps lastMessageAt when they post.
+        allow update: if signedIn() && (
+          (ownsServer(sid)
+            && request.resource.data.keys().hasOnly(['name', 'topic', 'position', 'created', 'lastMessageAt'])
+            && shortText(request.resource.data.name, 1, 32) && request.resource.data.name.matches('[a-z0-9_-]+')
+            && shortText(request.resource.data.topic, 0, 200) && request.resource.data.position is int)
+          || (isMember(sid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessageAt'])
+            && request.resource.data.lastMessageAt == request.time)
+        );
+        allow delete: if signedIn() && ownsServer(sid);
+
+        match /messages/{mid} {
+          allow read: if signedIn() && isMember(sid);
+          allow create: if signedIn() && isMember(sid) && validNewMessage();
+          allow update: if signedIn() && isMember(sid) && (validEdit() || validReaction());
+          allow delete: if signedIn() && (resource.data.authorId == me() || ownsServer(sid));
+        }
+
+        match /typing/{uid} {
+          allow read: if signedIn() && isMember(sid);
+          allow write: if isOwner(uid) && isMember(sid)
+            && (request.resource == null || (request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time));
+        }
+      }
+    }
+
+    // Invite codes point to a server. You can look up a code you know, but can't list them.
+    match /g_invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['serverId', 'created'])
+        && ownsServerAfter(request.resource.data.serverId) && getAfter(serverPath(request.resource.data.serverId)).data.inviteCode == code;
+      allow delete: if signedIn() && ownsServer(resource.data.serverId);
+    }
+
+    // Direct messages between two people. The id is the two user ids, sorted, joined with "_".
+    function dmMember(dmId) {
+      return me() in get(/databases/$(database)/documents/g_dms/$(dmId)).data.members;
+    }
+    match /g_dms/{dmId} {
+      allow read: if signedIn() && (resource == null || me() in resource.data.members);
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['members', 'updated', 'lastText', 'lastAuthor'])
+        && request.resource.data.members is list && request.resource.data.members.size() == 2
+        && me() in request.resource.data.members
+        && request.resource.data.members[0] < request.resource.data.members[1]
+        && dmId == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+        && shortText(request.resource.data.lastText, 0, 120);
+      allow update: if signedIn() && me() in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updated', 'lastText', 'lastAuthor'])
+        && shortText(request.resource.data.lastText, 0, 120) && request.resource.data.lastAuthor == me();
+      allow delete: if false;
+
+      match /messages/{mid} {
+        allow read: if signedIn() && dmMember(dmId);
+        allow create: if signedIn() && dmMember(dmId) && validNewMessage();
+        allow update: if signedIn() && dmMember(dmId) && (validEdit() || validReaction());
+        allow delete: if signedIn() && resource.data.authorId == me();
+      }
+      match /typing/{uid} {
+        allow read: if signedIn() && dmMember(dmId);
+        allow write: if isOwner(uid) && dmMember(dmId)
+          && (request.resource == null || (request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time));
+      }
+    }
+
+    // Reports go to the site owner (visible in the Firebase console). Nobody can read them from the app.
+    match /g_reports/{id} {
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['reporter', 'where', 'messageId', 'authorId', 'text', 'reason', 'at'])
+        && request.resource.data.reporter == me() && request.resource.data.at == request.time
+        && shortText(request.resource.data.reason, 1, 500) && shortText(request.resource.data.text, 0, 2000)
+        && shortText(request.resource.data.where, 1, 200) && shortText(request.resource.data.messageId, 1, 64);
+      allow read, update, delete: if false;
     }
 
     // Everything else is closed.

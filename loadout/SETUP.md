@@ -44,7 +44,7 @@ cp backend/functions/.env.example backend/functions/.env
 (cd backend/functions && npm install && npm test)  # offline checks of the payment logic
 firebase functions:secrets:set STRIPE_SECRET_KEY   # paste sk_test_...
 firebase functions:secrets:set STRIPE_WEBHOOK_SECRET   # paste anything for now (e.g. whsec_placeholder); you'll replace it in step 4
-firebase deploy --only functions,firestore:rules
+firebase deploy --only functions,firestore   # functions, database rules and the chat index
 ```
 
 The deploy prints a URL for `stripeWebhook`. Copy it.
@@ -88,6 +88,17 @@ Your site is now at `https://YOUR_PROJECT_ID.web.app`.
 3. In Stripe **live mode**, create the Pro product and price again (live prices have new IDs), turn on the customer portal, get the live secret key (`sk_live_...`) and add a live webhook endpoint with the same events.
 4. Update `STRIPE_PRICE_ID` in `.env`, set both secrets again with the live values, then `firebase deploy --only functions` and rebuild/deploy the site.
 5. Make one real purchase yourself and refund it from the Stripe dashboard to confirm everything works.
+
+## 8. Loadout Gaming (chat)
+
+The chat app is part of the same site, at `https://YOUR_PROJECT_ID.web.app/gaming/`. It uses the same sign-in and the Firestore database you already set up, so there's nothing extra to configure:
+
+- Step 3's `firebase deploy --only functions,firestore` already deploys its rules and the one index it needs. If you've changed `backend/firestore.rules` since, run `firebase deploy --only firestore`.
+- Step 5's `firebase deploy --only hosting` publishes it.
+
+To try it, sign in at `/gaming/` and create a server, then copy the invite link and open it in another browser signed in as someone else. Messages, typing and reactions show up live for both of you.
+
+Moderation: people can report a message from its menu. Reports are saved to the `g_reports` collection, which only you can see, in the Firebase console under **Firestore Database**. To ban someone from a server you own, click their name → **Ban**.
 
 ## Good to know
 

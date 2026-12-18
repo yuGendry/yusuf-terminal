@@ -3,7 +3,8 @@
 
 Builds two versions from the same source:
   loadout/index.html   the Claude artifact demo (demo store, demo Pro, saves through the artifact)
-  loadout/site/        the real website: Google and email sign-in (Firebase) and a real Pro subscription (Stripe),
+  loadout/gaming.html  Loadout Gaming chat, demo build (sample members, saved in the browser)
+  loadout/site/        the real website (Loadout Gaming at site/gaming/): Google and email sign-in (Firebase) and a real Pro subscription (Stripe),
                        configured by loadout/site.config.json. See loadout/SETUP.md.
 
 Inputs:
@@ -20,6 +21,7 @@ import glob
 import html
 import json
 import os
+import urllib.parse
 import shutil
 from datetime import date
 
@@ -92,6 +94,23 @@ def main():
     os.makedirs(os.path.join(out, "img"), exist_ok=True)
     for f in glob.glob(os.path.join(ROOT, "img", "*.jpg")):
         shutil.copy2(f, os.path.join(out, "img", os.path.basename(f)))
+
+    # A small chat-bubble tab icon, inline so the browser doesn't go looking for /favicon.ico.
+    GAMING_ICON = ('<link rel="icon" href="data:image/svg+xml,' + urllib.parse.quote(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#7c8cff"/>'
+        '<path d="M9 10h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7l-5 4v-4H9a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z" fill="#fff"/></svg>') + '">\n')
+    # 3. Loadout Gaming (chat): a demo build for the artifact, and the real app at site/gaming/ on the same Firebase project
+    games = [l.split("|")[0] for l in read("src", "games.txt").splitlines() if l.strip() and not l.startswith("#")]
+    gaming = read("src", "gaming", "app.html").replace('/*__GAMES__*/["Fortnite", "Minecraft", "Valorant", "Rocket League", "Helldivers 2", "Elden Ring"]', js(sorted(set(games), key=str.lower)))
+    assert "/*__GAMES__*/" not in gaming, "game list placeholder changed in src/gaming/app.html"
+    write(os.path.join(ROOT, "gaming.html"), gaming)
+    gaming_cfg = {"firebase": cfg.get("firebase", {})}
+    gsplit = gaming.index('<div id="root">')
+    gaming_site = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+                   '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
+                   + GAMING_ICON + gaming[:gsplit].rstrip() + "\n</head>\n<body>\n"
+                   + gaming[gsplit:].replace("/*__CONFIG__*/", "const GAMING_CONFIG = " + js(gaming_cfg) + ";") + "</body>\n</html>\n")
+    write(os.path.join(out, "gaming", "index.html"), gaming_site)
 
     rated = sum(1 for v in store.get("items", {}).values() if v.get("sources"))
     total = sum(len(p["items"]) for p in catalog.get("platforms", {}).values())

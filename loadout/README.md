@@ -7,6 +7,17 @@ There are two builds from the same source:
 - `index.html`: the Claude artifact demo, with a demo store and demo Pro.
 - `site/`: the real website, with Google and email sign-in (Firebase) and a real Pro subscription (Stripe). Games and gift cards link to the official stores. To put it online, follow [SETUP.md](SETUP.md). The server code is in `backend/` (`firebase.json` sits in this folder).
 
+## Loadout Gaming
+
+A chat app for gaming groups, in the style of Discord: servers with text channels, invite links, direct messages, replies, edits, reactions, mentions, spoilers, typing indicators, unread markers, "looking for group" posts, "now playing" status, and owner tools (rename, channels, new invite, kick, ban, delete). There's no voice chat. The source is `src/gaming/app.html`, and there are two builds:
+
+- `gaming.html`: the artifact demo. Sample members, and everything is saved in the browser.
+- `site/gaming/`: the real app on the same Firebase project as the website (`/gaming/` on your site), with Google or email sign-in and live sync through Firestore. Who can read or write what is enforced by `backend/firestore.rules`. The rules tests run on the local emulator:
+
+```sh
+cd loadout/backend/rules-test && npm install && npm test   # needs Java 21+
+```
+
 Both are generated. Edit the files in `src/` (and `site.config.json` for the website), then rebuild:
 
 ```sh

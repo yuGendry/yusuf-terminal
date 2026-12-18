@@ -1,0 +1,13 @@
+{
+  "name": "loadout-rules-test",
+  "private": true,
+  "type": "module",
+  "description": "Security-rule tests for Loadout and Loadout Gaming, run against the Firestore emulator",
+  "scripts": {
+    "test": "cd ../.. && npx -y firebase-tools@15 emulators:exec --only firestore --project demo-loadout \"node backend/rules-test/test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.1"
+  }
+}
